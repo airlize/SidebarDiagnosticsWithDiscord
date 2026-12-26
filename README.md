@@ -1,54 +1,35 @@
-<h1><img src="https://cdn.rawgit.com/ArcadeRenegade/SidebarDiagnostics/master/sidebar.ico" width="64" height="64" /> Sidebar Diagnostics</h1>
+# SidebarDiagnosticsWithDiscord
 
-A simple sidebar for Windows desktop that displays hardware diagnostic information.
+[Sidebar Diagnostics](https://github.com/ArcadeRenegade/SidebarDiagnostics) に Discord の表示を追加した、個人用の非公式改造版です。
 
-### Download
+## 追加機能
 
-Go to the <a href="https://github.com/ArcadeRenegade/SidebarDiagnostics/releases">releases tab</a>.
+- 通話参加者、発話中、ミュート状態の表示
+- サーバーチャットの表示（画像、URL 対応）
+- 入退室、新着メッセージの通知
+- 表示内容や文字サイズ、アニメーションの設定
 
-### Features
-* Monitors CPU, RAM, GPU, network, and logical drives.
-* Create graphs for all metrics.
-* Allows for lots of customization.
-* Allows alerts for various values.
-* Allows binding hotkeys.
-* Supports monitors of all DPI types.
-* Has a clock at the top.
+## 必要なもの
 
-### Important
+Windows、.NET Framework 4.7.2 以降、PC 版 Discord、管理者権限
 
-If you are changing your screen's DPI settings, <a href="https://github.com/ArcadeRenegade/SidebarDiagnostics/wiki/DPI-Settings">view this page!</a>
+## 初期設定
 
-### Author Note
+アプリを起動し、Discord に出る確認画面で「認証」を押します。
 
-This software will always be free on GitHub. If you really like it please consider donating. I'd appreciate it!
-Thanks.
+※ 使えるのは、作者が Discord アプリのテスターに招待した人だけです。先に招待を承認してください。
 
-https://www.paypal.me/arcaderenegade
+設定は、サイドバーの歯車 →「Discord」タブから変更できます。
 
-### Supported OS
+## ビルド
 
-* Windows 10
-* Windows 8.1
-* Windows 8
-* Windows 7
+「Actions」→「build」を実行し、「Artifacts」からダウンロードします。
 
-### License
+## 注意
 
-GNU GENERAL PUBLIC LICENSE
+- Discord の仕様変更で動かなくなる可能性があります
+- 自動アップデートは無効です
 
-Please provide a link to this GitHub repository if reuploading. Thank you.
+## ライセンス
 
-### Info
-
-Written in C# .NET WPF.
-
-Currently compiled in <a href="https://dotnet.microsoft.com/download/dotnet-framework/thank-you/net472-web-installer">.NET 4.7.2</a>.
-
-You will need to run it as administrator.
-
-Data provided by <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">Libre Hardware Monitor</a>. Please thank the library's contributors for their support!
-
-<img src="http://i.imgur.com/70LkdwO.png" />
-
-<img src="http://i.imgur.com/mkrO6W6.png" />
+GNU GPL v3（本家と同じ）。ミュートアイコンは Google Material Icons（Apache 2.0）。
