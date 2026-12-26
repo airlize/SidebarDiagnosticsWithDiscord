@@ -1,0 +1,25 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: microsoft/setup-msbuild@v2
+      - uses: nuget/setup-nuget@v2
+      - name: Restore packages
+        run: |
+          nuget restore SidebarDiagnostics.sln
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net472 -Version 1.0.3 -OutputDirectory refs
+      - name: Build
+        run: msbuild SidebarDiagnostics.sln /m /restore /p:Configuration=Release "/p:TargetFrameworkRootPath=$env:GITHUB_WORKSPACE\refs\Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3\build"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SidebarDiagnostics
+          path: SidebarDiagnostics/bin/Release/
+          if-no-files-found: error
