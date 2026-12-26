@@ -241,6 +241,9 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+
+                    <!-- Discordセクション (2026-12-26 追加) -->
+                    <ContentControl x:Name="DiscordHost" Focusable="False" />
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>

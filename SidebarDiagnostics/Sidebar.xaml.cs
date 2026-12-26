@@ -18,6 +18,9 @@ namespace SidebarDiagnostics
         {
             InitializeComponent();
 
+            // Discordセクション (2026-12-26 追加)
+            DiscordHost.Content = new Discord.DiscordPanel();
+
             _openSettings = openSettings;
             _initiallyHidden = initiallyHidden;
         }

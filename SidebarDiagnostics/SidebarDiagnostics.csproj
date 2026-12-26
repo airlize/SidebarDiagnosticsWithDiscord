@@ -165,6 +165,7 @@
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Xaml">
       <RequiredTargetFramework>4.0</RequiredTargetFramework>
     </Reference>
@@ -261,6 +262,11 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <Compile Include="SidebarModel.cs" />
+    <!-- Discord機能 (2026-12-26 追加) -->
+    <Compile Include="Discord\DiscordConfig.cs" />
+    <Compile Include="Discord\DiscordPanel.cs" />
+    <Compile Include="Discord\DiscordRpc.cs" />
+    <Compile Include="Discord\DiscordService.cs" />
     <Compile Include="Commands.cs" />
     <Compile Include="Constants.cs" />
     <Compile Include="Converters.cs" />
