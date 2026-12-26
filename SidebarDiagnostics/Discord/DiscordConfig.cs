@@ -10,7 +10,19 @@ namespace SidebarDiagnostics.Discord
     /// <summary>Discord機能の設定。本体の settings.json とは別ファイルに保存する。</summary>
     internal sealed class DiscordConfig
     {
-        public string ClientId { get; set; }
+        // 配布版にあらかじめ入れておくApplication ID（秘密の情報ではない）
+        private const string DEFAULT_CLIENT_ID = "1586190993923899466";
+
+        private string _clientId;
+
+        public string ClientId
+        {
+            get { return string.IsNullOrEmpty(_clientId) ? DEFAULT_CLIENT_ID : _clientId; }
+            set { _clientId = value; }
+        }
+
+        // ログアウトした後は、「接続設定」で保存するまで接続しない
+        public bool LoggedOut { get; set; }
         public int ChatCount { get; set; } = 30;
         public Dictionary<string, string> ChatChannels { get; set; } = new Dictionary<string, string>();
 
@@ -95,7 +107,7 @@ namespace SidebarDiagnostics.Discord
         /// <summary>表示の設定だけを初期値に戻す。接続情報と選んだチャンネルは残す。</summary>
         public DiscordConfig Defaults()
         {
-            return new DiscordConfig { ClientId = ClientId, ChatChannels = ChatChannels };
+            return new DiscordConfig { ClientId = ClientId, LoggedOut = LoggedOut, ChatChannels = ChatChannels };
         }
 
         private static string Folder

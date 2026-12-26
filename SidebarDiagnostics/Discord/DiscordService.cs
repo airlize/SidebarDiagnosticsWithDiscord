@@ -153,7 +153,7 @@ namespace SidebarDiagnostics.Discord
                 return;
             }
 
-            if (string.IsNullOrEmpty(Config.ClientId))
+            if (Config.LoggedOut)
             {
                 SetStatus("「DISCORD」をクリックして接続設定をしてください");
                 return;
@@ -178,6 +178,8 @@ namespace SidebarDiagnostics.Discord
 
         public void SetClientId(string clientId)
         {
+            // null はログアウト
+            Config.LoggedOut = clientId == null;
             Config.ClientId = clientId;
             Config.Save();
             DiscordConfig.DeleteToken();
