@@ -55,15 +55,17 @@ namespace SidebarDiagnostics.Discord
         public event Action StatusChanged;
         public event Action ConfigChanged;
 
-        private bool _chatUsed, _speakingUsed;
+        private bool _chatUsed, _speakingUsed, _connected;
 
         private bool ChatWanted { get { return Config.ShowSection && Config.ShowChat; } }
         private bool SpeakingWanted { get { return Config.ShowSection && Config.ShowVoice && Config.VoiceSpeaking; } }
 
-        /// <summary>設定を保存して画面に反映する。購読内容が変わるときだけ接続し直す。</summary>
-        public void ApplySettings()
+        /// <summary>設定を保存して画面にすぐ反映する。接続し直すのは連携自体のON/OFFだけ。</summary>
+        public async void ApplySettings()
         {
             Config.Save();
+
+            while (Messages.Count > Math.Max(1, Config.ChatCount)) Messages.RemoveAt(0);
 
             if (!Config.Enabled)
             {
@@ -73,16 +75,57 @@ namespace SidebarDiagnostics.Discord
             {
                 Start();
             }
-            else if (_chatUsed != ChatWanted || _speakingUsed != SpeakingWanted)
-            {
-                Restart();
-            }
-            else
-            {
-                while (Messages.Count > Math.Max(1, Config.ChatCount)) Messages.RemoveAt(0);
-            }
 
             ConfigChanged?.Invoke();
+
+            await UpdateSubscriptions();
+        }
+
+        // 表示のON/OFFに合わせて、今の接続のまま購読を増減する
+        private async Task UpdateSubscriptions()
+        {
+            await _switchLock.WaitAsync();
+
+            try
+            {
+                bool _speaking = SpeakingWanted;
+                bool _chat = ChatWanted;
+
+                if (_speaking != _speakingUsed)
+                {
+                    _speakingUsed = _speaking;
+
+                    if (_connected && VoiceId != null)
+                    {
+                        await Subscribe(_speaking ? "SUBSCRIBE" : "UNSUBSCRIBE", VoiceId, VOICE_EVENTS.Skip(3).ToArray());
+                    }
+
+                    foreach (Member _member in Members.Values) _member.Speaking = false;
+
+                    VoiceChanged?.Invoke();
+                }
+
+                if (_chat != _chatUsed)
+                {
+                    _chatUsed = _chat;
+
+                    if (_connected && GuildId != null)
+                    {
+                        string _saved;
+
+                        if (!_chat) await LeaveChat();
+                        else if (Config.ChatChannels.TryGetValue(GuildId, out _saved)) await JoinChat(_saved);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                SetStatus(e.Message);
+            }
+            finally
+            {
+                _switchLock.Release();
+            }
         }
 
         public void ResetSettings()
@@ -112,6 +155,7 @@ namespace SidebarDiagnostics.Discord
 
         public void Restart()
         {
+            _connected = false;
             _cancel?.Cancel();
             _cancel = null;
             _rpc?.Dispose();
@@ -150,6 +194,7 @@ namespace SidebarDiagnostics.Discord
                         }
 
                         await Authenticate(_connection);
+                        _connected = true;
 
                         _connection.EventReceived += OnEvent;
                         await _connection.Request("SUBSCRIBE", null, "VOICE_CHANNEL_SELECT");
@@ -181,6 +226,7 @@ namespace SidebarDiagnostics.Discord
 
                 if (cancel.IsCancellationRequested) break;
 
+                _connected = false;
                 Clear();
 
                 try
