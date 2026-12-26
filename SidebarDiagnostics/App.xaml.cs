@@ -140,6 +140,7 @@ namespace SidebarDiagnostics
 
         private async Task AppUpdate(bool showInfo)
         {
+            return; // 改造版のため自動更新を無効化 (2026-12-26)
             string _exe = await SquirrelUpdate(showInfo);
 
             if (_exe != null)
