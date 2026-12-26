@@ -278,7 +278,11 @@ namespace SidebarDiagnostics.Discord
             row.ToolTip = Config.VoiceName ? member.Name : null;
             _rings.Remove(member.Id);
 
-            string _marks = (Config.VoiceMute && member.Muted ? " 🔇" : "") + (Config.VoiceDeaf && member.Deafened ? " 🎧×" : "");
+            bool _muted = Config.VoiceMute && member.Muted;
+            bool _deafened = Config.VoiceDeaf && member.Deafened;
+
+            // 画像を表示している間は画像に重ね、非表示のときだけ名前の横に記号を出す
+            string _marks = Config.VoiceAvatar ? "" : (_muted ? " 🔇" : "") + (_deafened ? " 🎧×" : "");
 
             if (Config.VoiceAvatar || Config.VoiceSpeaking)
             {
@@ -287,7 +291,7 @@ namespace SidebarDiagnostics.Discord
                     BorderThickness = new Thickness(2),
                     CornerRadius = new CornerRadius((Config.IconSize + 4) / 2.0),
                     Child = Config.VoiceAvatar
-                        ? (UIElement)Avatar(member.Id, member.Avatar, Config.IconSize)
+                        ? (UIElement)DiscordStatusIcons.Apply(Avatar(member.Id, member.Avatar, Config.IconSize), Config.IconSize, _muted, _deafened, Math.Max(0.5, Math.Min(2, Config.IconEdge)))
                         : new Ellipse { Width = 8, Height = 8, Fill = Brushes.Gray },
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 4, 0)

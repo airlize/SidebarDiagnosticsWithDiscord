@@ -49,6 +49,7 @@ namespace SidebarDiagnostics.Discord
         public bool ChatFirst { get; set; } = false;
         public bool HorizontalMembers { get; set; } = false;
         public int IconSize { get; set; } = 24;
+        public double IconEdge { get; set; } = 1.5; // ミュートアイコンの縁(px)
         public int ChatHeight { get; set; } = 320;
         public int Spacing { get; set; } = 8;
         public bool VoiceCollapsed { get; set; }
