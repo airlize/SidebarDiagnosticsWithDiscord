@@ -54,6 +54,22 @@ namespace SidebarDiagnostics.Discord
         public bool VoiceCollapsed { get; set; }
         public bool ChatCollapsed { get; set; }
 
+        // 通知
+        public bool Notifications { get; set; } = true;
+        public bool NotifyJoin { get; set; } = true;
+        public bool NotifyLeave { get; set; } = true;
+        public bool NotifyMessage { get; set; } = true;
+        public bool NotifyTitle { get; set; } = true;
+        public bool NotifyDetail { get; set; } = true;
+        public int NotifySeconds { get; set; } = 5;
+
+        // アニメーション
+        public bool Animations { get; set; } = true;
+        public int AnimationSpeed { get; set; } = 1;
+        public int AnimationMs { get; set; } = 250;
+        public bool SimpleStyle { get; set; }
+        public bool SpeakingPulse { get; set; } = true;
+
         /// <summary>表示の設定だけを初期値に戻す。接続情報と選んだチャンネルは残す。</summary>
         public DiscordConfig Defaults()
         {

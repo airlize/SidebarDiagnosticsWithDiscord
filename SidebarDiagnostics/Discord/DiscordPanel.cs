@@ -15,7 +15,7 @@ namespace SidebarDiagnostics.Discord
     {
         private const int CACHE_LIMIT = 100;
 
-        private static readonly Brush SPEAKING = Frozen(Color.FromRgb(0x3B, 0xD1, 0x6F));
+        private static readonly Color SPEAKING_COLOR = Color.FromRgb(0x3B, 0xD1, 0x6F);
         private static readonly Dictionary<string, BitmapImage> _images = new Dictionary<string, BitmapImage>();
         private static readonly Queue<string> _imageOrder = new Queue<string>();
 
@@ -33,6 +33,10 @@ namespace SidebarDiagnostics.Discord
         private readonly StackPanel _chat = new StackPanel();
         private readonly ScrollViewer _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         private readonly Dictionary<string, Border> _rings = new Dictionary<string, Border>();
+        private readonly Dictionary<string, DockPanel> _rows = new Dictionary<string, DockPanel>();
+        private readonly StackPanel _toasts = new StackPanel();
+        private string _shownVoiceId;
+        private bool? _voiceOpen, _chatOpen;
 
         public DiscordPanel()
         {
@@ -52,7 +56,7 @@ namespace SidebarDiagnostics.Discord
                 _chatSection.Children.Add(_child);
             }
 
-            foreach (UIElement _child in new UIElement[] { _title, _status, _voiceSection, _chatSection })
+            foreach (UIElement _child in new UIElement[] { _title, _status, _toasts, _voiceSection, _chatSection })
             {
                 Children.Add(_child);
             }
@@ -83,6 +87,9 @@ namespace SidebarDiagnostics.Discord
 
             _service.StatusChanged += RenderStatus;
             _service.ConfigChanged += RenderAll;
+            _service.MemberJoined += OnJoined;
+            _service.MemberLeft += OnLeft;
+            _service.MessageArrived += OnArrived;
             _service.VoiceChanged += RenderVoice;
             _service.SpeakingChanged += RenderSpeaking;
             _service.ChatReset += RenderChat;
@@ -98,6 +105,9 @@ namespace SidebarDiagnostics.Discord
         {
             _service.StatusChanged -= RenderStatus;
             _service.ConfigChanged -= RenderAll;
+            _service.MemberJoined -= OnJoined;
+            _service.MemberLeft -= OnLeft;
+            _service.MessageArrived -= OnArrived;
             _service.VoiceChanged -= RenderVoice;
             _service.SpeakingChanged -= RenderSpeaking;
             _service.ChatReset -= RenderChat;
@@ -148,10 +158,10 @@ namespace SidebarDiagnostics.Discord
             // セクションの並び順
             UIElement _first = Config.ChatFirst ? _chatSection : _voiceSection;
 
-            if (Children.IndexOf(_first) != 2)
+            if (Children.IndexOf(_first) != 3)
             {
                 Children.Remove(_first);
-                Children.Insert(2, _first);
+                Children.Insert(3, _first);
             }
 
             // ハードウェア表示の上か下かを入れ替える
@@ -174,9 +184,6 @@ namespace SidebarDiagnostics.Discord
 
         private void RenderVoice()
         {
-            _members.Children.Clear();
-            _rings.Clear();
-
             bool _joined = _service.VoiceId != null;
             bool _open = !Config.VoiceCollapsed;
 
@@ -201,43 +208,95 @@ namespace SidebarDiagnostics.Discord
             }
 
             _voiceInfo.Text = string.Join("\n", _lines);
+
+            if (_voiceOpen != _open)
+            {
+                bool _first = _voiceOpen == null;
+                _voiceOpen = _open;
+                _members.Tag = _open ? "open" : null;
+
+                if (_first) _members.Visibility = Show(_open);
+                else DiscordAnimator.Expand(_members, _open);
+            }
+
             _voiceInfo.Visibility = Show(_open && _lines.Count > 0);
-            _members.Visibility = Show(_open);
+            UpdateMembers();
+            RenderChatTitle();
+        }
+
+        // 行を使い回し、入室した行だけをフェードイン、退出した行だけをフェードアウトする
+        private void UpdateMembers()
+        {
+            bool _sameChannel = _shownVoiceId == _service.VoiceId && _service.VoiceId != null;
+            _shownVoiceId = _service.VoiceId;
+
+            if (!_sameChannel)
+            {
+                _members.Children.Clear();
+                _rows.Clear();
+                _rings.Clear();
+            }
+
+            foreach (string _id in _rows.Keys.Where(k => !_service.Members.ContainsKey(k)).ToList())
+            {
+                DockPanel _gone = _rows[_id];
+                _rows.Remove(_id);
+                _rings.Remove(_id);
+                DiscordAnimator.Disappear(_gone, () => _members.Children.Remove(_gone));
+            }
+
+            int _index = 0;
 
             foreach (Member _member in _service.Members.Values.OrderBy(m => m.Name))
             {
-                DockPanel _row = new DockPanel { Margin = new Thickness(0, 2, 0, 2), ToolTip = Config.VoiceName ? _member.Name : null };
+                DockPanel _row;
+                bool _isNew = !_rows.TryGetValue(_member.Id, out _row);
 
-                string _marks = (Config.VoiceMute && _member.Muted ? " 🔇" : "") + (Config.VoiceDeaf && _member.Deafened ? " 🎧×" : "");
-                string _label = (Config.VoiceName ? _member.Name : "") + _marks;
-
-                if (Config.VoiceAvatar || Config.VoiceSpeaking)
+                if (_isNew)
                 {
-                    Border _ring = new Border
-                    {
-                        BorderThickness = new Thickness(2),
-                        CornerRadius = new CornerRadius((Config.IconSize + 4) / 2.0),
-                        BorderBrush = Config.VoiceSpeaking && _member.Speaking ? SPEAKING : Brushes.Transparent,
-                        Child = Config.VoiceAvatar
-                            ? (UIElement)Avatar(_member.Id, _member.Avatar, Config.IconSize)
-                            : new Ellipse { Width = 8, Height = 8, Fill = Brushes.Gray },
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(0, 0, 4, 0)
-                    };
-
-                    _rings[_member.Id] = _ring;
-                    _row.Children.Add(_ring);
+                    _rows[_member.Id] = _row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+                    _members.Children.Insert(Math.Min(_index, _members.Children.Count), _row);
                 }
 
-                _row.Children.Add(new TextBlock { Text = _label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                FillMember(_row, _member);
 
-                // 縦並びは行の幅いっぱいに広げる
-                if (!Config.HorizontalMembers) _row.SetBinding(WidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = this });
+                if (_isNew && _sameChannel) DiscordAnimator.Appear(_row);
 
-                _members.Children.Add(_row);
+                _index++;
+            }
+        }
+
+        private void FillMember(DockPanel row, Member member)
+        {
+            row.Children.Clear();
+            row.ToolTip = Config.VoiceName ? member.Name : null;
+            _rings.Remove(member.Id);
+
+            string _marks = (Config.VoiceMute && member.Muted ? " 🔇" : "") + (Config.VoiceDeaf && member.Deafened ? " 🎧×" : "");
+
+            if (Config.VoiceAvatar || Config.VoiceSpeaking)
+            {
+                Border _ring = new Border
+                {
+                    BorderThickness = new Thickness(2),
+                    CornerRadius = new CornerRadius((Config.IconSize + 4) / 2.0),
+                    Child = Config.VoiceAvatar
+                        ? (UIElement)Avatar(member.Id, member.Avatar, Config.IconSize)
+                        : new Ellipse { Width = 8, Height = 8, Fill = Brushes.Gray },
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 4, 0)
+                };
+
+                _rings[member.Id] = _ring;
+                row.Children.Add(_ring);
+                RenderSpeaking(member);
             }
 
-            RenderChatTitle();
+            row.Children.Add(new TextBlock { Text = (Config.VoiceName ? member.Name : "") + _marks, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+
+            // 縦並びは行の幅いっぱいに広げる
+            if (Config.HorizontalMembers) row.ClearValue(WidthProperty);
+            else row.SetBinding(WidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = this });
         }
 
         private void RenderSpeaking(Member member)
@@ -246,8 +305,67 @@ namespace SidebarDiagnostics.Discord
 
             if (_rings.TryGetValue(member.Id, out _ring))
             {
-                _ring.BorderBrush = Config.VoiceSpeaking && member.Speaking ? SPEAKING : Brushes.Transparent;
+                _ring.BorderBrush = Config.VoiceSpeaking && member.Speaking ? DiscordAnimator.Speaking(SPEAKING_COLOR) : Brushes.Transparent;
             }
+        }
+
+        private void OnJoined(Member member)
+        {
+            if (Config.NotifyJoin) Notify("入室", member.Name + " さんが参加しました", _service.VoiceName);
+        }
+
+        private void OnLeft(Member member)
+        {
+            if (Config.NotifyLeave) Notify("退出", member.Name + " さんが退出しました", _service.VoiceName);
+        }
+
+        private void OnArrived(ChatMessage message)
+        {
+            if (!Config.NotifyMessage) return;
+
+            string _preview = Config.ChatBody ? (message.Text ?? "").Replace('\n', ' ') : null;
+
+            Notify("新着メッセージ", message.Author + " さん", _preview);
+        }
+
+        private void Notify(string title, string text, string detail)
+        {
+            if (!Config.Notifications || !IsVisible) return;
+
+            StackPanel _content = new StackPanel();
+
+            if (Config.NotifyTitle) _content.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.Bold });
+
+            _content.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+
+            if (Config.NotifyDetail && !string.IsNullOrEmpty(detail))
+            {
+                _content.Children.Add(new TextBlock { Text = detail, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+            }
+
+            Border _toast = new Border
+            {
+                Child = _content,
+                Background = new SolidColorBrush(Color.FromArgb(0x40, 0x58, 0x65, 0xF2)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x58, 0x65, 0xF2)),
+                BorderThickness = new Thickness(3, 0, 0, 0),
+                Padding = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+
+            _toasts.Children.Add(_toast);
+
+            while (_toasts.Children.Count > 3) _toasts.Children.RemoveAt(0);
+
+            DiscordAnimator.Appear(_toast, 60);
+
+            System.Windows.Threading.DispatcherTimer _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(Config.NotifySeconds) };
+            _timer.Tick += (s, e) =>
+            {
+                _timer.Stop();
+                DiscordAnimator.Disappear(_toast, () => _toasts.Children.Remove(_toast));
+            };
+            _timer.Start();
         }
 
         private void RenderChatTitle()
@@ -264,7 +382,15 @@ namespace SidebarDiagnostics.Discord
             _chatSection.Visibility = Show(Config.ShowChat && _service.GuildId != null);
             _chatArrow.Text = _open ? "▾" : "▸";
             _chatTitle.Text = string.Join("  ", _parts);
-            _scroll.Visibility = Show(_open);
+            if (_chatOpen != _open)
+            {
+                bool _first = _chatOpen == null;
+                _chatOpen = _open;
+                _scroll.Tag = _open ? "open" : null;
+
+                if (_first) _scroll.Visibility = Show(_open);
+                else DiscordAnimator.Expand(_scroll, _open);
+            }
 
             _chatHint.Text = "メッセージはまだありません";
             _chatHint.Visibility = Show(_open && Config.ChatHint && _service.ChatName != null && _service.Messages.Count == 0);
@@ -298,7 +424,9 @@ namespace SidebarDiagnostics.Discord
             }
             else
             {
-                _chat.Children.Insert(Math.Min(_service.Messages.IndexOf(message), _chat.Children.Count), Row(message));
+                FrameworkElement _row = Row(message);
+                _chat.Children.Insert(Math.Min(_service.Messages.IndexOf(message), _chat.Children.Count), _row);
+                DiscordAnimator.Appear(_row);
             }
 
             // 過去を読んでいる間は勝手にスクロールしない
@@ -479,13 +607,6 @@ namespace SidebarDiagnostics.Discord
             };
 
             _window.ShowDialog();
-        }
-
-        private static Brush Frozen(Color color)
-        {
-            SolidColorBrush _brush = new SolidColorBrush(color);
-            _brush.Freeze();
-            return _brush;
         }
     }
 }

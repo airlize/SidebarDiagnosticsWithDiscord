@@ -33,6 +33,9 @@ namespace SidebarDiagnostics.Discord
             _root.Children.Add(Check("通話参加者を表示", c => c.ShowVoice, (c, v) => c.ShowVoice = v));
             _root.Children.Add(Check("SERVER CHATを表示", c => c.ShowChat, (c, v) => c.ShowChat = v));
             _root.Children.Add(Check("サーバー名を表示（通話）", c => c.VoiceServer, (c, v) => c.VoiceServer = v));
+            _root.Children.Add(Check("通知を表示", c => c.Notifications, (c, v) => c.Notifications = v));
+            _root.Children.Add(Check("アニメーション", c => c.Animations, (c, v) => c.Animations = v));
+            _root.Children.Add(Named("アニメーション速度", new[] { "低速", "標準", "高速" }, c => c.AnimationSpeed, (c, v) => c.AnimationSpeed = v));
 
             StackPanel _detail = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
 
@@ -71,6 +74,19 @@ namespace SidebarDiagnostics.Discord
             };
             _detail.Children.Add(Labeled("表示チャンネル", _channels));
             _detail.Children.Add(Choice("表示件数", new[] { 10, 20, 30, 50, 100 }, c => c.ChatCount, (c, v) => c.ChatCount = v));
+
+            _detail.Children.Add(Heading("通知"));
+            _detail.Children.Add(Check("入室通知", c => c.NotifyJoin, (c, v) => c.NotifyJoin = v));
+            _detail.Children.Add(Check("退出通知", c => c.NotifyLeave, (c, v) => c.NotifyLeave = v));
+            _detail.Children.Add(Check("新着メッセージ通知", c => c.NotifyMessage, (c, v) => c.NotifyMessage = v));
+            _detail.Children.Add(Check("通知タイトル", c => c.NotifyTitle, (c, v) => c.NotifyTitle = v));
+            _detail.Children.Add(Check("通知の補足テキスト", c => c.NotifyDetail, (c, v) => c.NotifyDetail = v));
+            _detail.Children.Add(Choice("通知の表示秒数", new[] { 3, 5, 10, 20 }, c => c.NotifySeconds, (c, v) => c.NotifySeconds = v));
+
+            _detail.Children.Add(Heading("アニメーション"));
+            _detail.Children.Add(Named("スタイル", new[] { "標準", "シンプル" }, c => c.SimpleStyle ? 1 : 0, (c, v) => c.SimpleStyle = v == 1));
+            _detail.Children.Add(Choice("時間（ミリ秒）", new[] { 150, 250, 400, 600 }, c => c.AnimationMs, (c, v) => c.AnimationMs = v));
+            _detail.Children.Add(Check("発話中の強調アニメーション", c => c.SpeakingPulse, (c, v) => c.SpeakingPulse = v));
 
             _detail.Children.Add(Heading("レイアウト"));
             _detail.Children.Add(Check("CPUなどの表示より上に置く", c => c.AboveMonitors, (c, v) => c.AboveMonitors = v));
@@ -116,6 +132,17 @@ namespace SidebarDiagnostics.Discord
                     set(Config, (int)_box.SelectedItem);
                     Service.ApplySettings();
                 }
+            };
+            return Labeled(label, _box);
+        }
+
+        private static FrameworkElement Named(string label, string[] names, Func<DiscordConfig, int> get, Action<DiscordConfig, int> set)
+        {
+            ComboBox _box = new ComboBox { ItemsSource = names, SelectedIndex = get(Config) };
+            _box.SelectionChanged += (s, e) =>
+            {
+                set(Config, _box.SelectedIndex);
+                Service.ApplySettings();
             };
             return Labeled(label, _box);
         }

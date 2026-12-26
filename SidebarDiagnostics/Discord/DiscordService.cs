@@ -54,10 +54,15 @@ namespace SidebarDiagnostics.Discord
         public event Action<string> MessageRemoved;
         public event Action StatusChanged;
         public event Action ConfigChanged;
+        public event Action<Member> MemberJoined;
+        public event Action<Member> MemberLeft;
+        public event Action<ChatMessage> MessageArrived;
+
+        private string _selfId;
 
         private bool _chatUsed, _speakingUsed, _connected;
 
-        private bool ChatWanted { get { return Config.ShowSection && Config.ShowChat; } }
+        private bool ChatWanted { get { return Config.ShowSection && (Config.ShowChat || (Config.Notifications && Config.NotifyMessage)); } }
         private bool SpeakingWanted { get { return Config.ShowSection && Config.ShowVoice && Config.VoiceSpeaking; } }
 
         /// <summary>設定を保存して画面にすぐ反映する。接続し直すのは連携自体のON/OFFだけ。</summary>
@@ -252,7 +257,7 @@ namespace SidebarDiagnostics.Discord
 
                 try
                 {
-                    await rpc.Request("AUTHENTICATE", new JObject { ["access_token"] = _token["access_token"] });
+                    await Login(rpc, _token);
                     return;
                 }
                 catch (DiscordException)
@@ -268,7 +273,7 @@ namespace SidebarDiagnostics.Discord
 
                 if (_refreshed != null)
                 {
-                    await rpc.Request("AUTHENTICATE", new JObject { ["access_token"] = _refreshed["access_token"] });
+                    await Login(rpc, _refreshed);
                     return;
                 }
             }
@@ -311,7 +316,15 @@ namespace SidebarDiagnostics.Discord
                 throw new DiscordException("認証に失敗しました。Public ClientとRedirectsの設定を確認してください");
             }
 
-            await rpc.Request("AUTHENTICATE", new JObject { ["access_token"] = _new["access_token"] });
+            await Login(rpc, _new);
+        }
+
+        private async Task Login(DiscordRpc rpc, JObject token)
+        {
+            JObject _data = await rpc.Request("AUTHENTICATE", new JObject { ["access_token"] = token["access_token"] });
+
+            // 自分の入退室と投稿は通知しないために、自分のIDを覚える
+            _selfId = (string)_data?.SelectToken("user.id");
         }
 
         private async Task<JObject> RequestToken(Dictionary<string, string> form)
@@ -350,13 +363,28 @@ namespace SidebarDiagnostics.Discord
 
                     case "VOICE_STATE_CREATE":
                     case "VOICE_STATE_UPDATE":
+                        string _userId = (string)data.SelectToken("user.id") ?? "";
+                        bool _joined = name == "VOICE_STATE_CREATE" && !Members.ContainsKey(_userId);
+
                         AddMember(data);
                         VoiceChanged?.Invoke();
+
+                        Member _added;
+
+                        if (_joined && _userId != _selfId && Members.TryGetValue(_userId, out _added)) MemberJoined?.Invoke(_added);
                         break;
 
                     case "VOICE_STATE_DELETE":
-                        Members.Remove((string)data.SelectToken("user.id") ?? "");
-                        VoiceChanged?.Invoke();
+                        string _leftId = (string)data.SelectToken("user.id") ?? "";
+                        Member _left;
+
+                        if (Members.TryGetValue(_leftId, out _left))
+                        {
+                            Members.Remove(_leftId);
+                            VoiceChanged?.Invoke();
+
+                            if (_leftId != _selfId) MemberLeft?.Invoke(_left);
+                        }
                         break;
 
                     case "SPEAKING_START":
@@ -372,7 +400,17 @@ namespace SidebarDiagnostics.Discord
 
                     case "MESSAGE_CREATE":
                     case "MESSAGE_UPDATE":
-                        if ((string)data["channel_id"] == ChatId) UpsertMessage(data["message"] as JObject, true);
+                        if ((string)data["channel_id"] == ChatId)
+                        {
+                            string _messageId = (string)data.SelectToken("message.id");
+                            bool _fresh = name == "MESSAGE_CREATE" && !Messages.Any(m => m.Id == _messageId);
+
+                            UpsertMessage(data["message"] as JObject, true);
+
+                            ChatMessage _arrived = _fresh ? Messages.FirstOrDefault(m => m.Id == _messageId) : null;
+
+                            if (_arrived != null && _arrived.AuthorId != _selfId) MessageArrived?.Invoke(_arrived);
+                        }
                         break;
 
                     case "MESSAGE_DELETE":
