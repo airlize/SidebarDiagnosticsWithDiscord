@@ -291,7 +291,7 @@ namespace SidebarDiagnostics.Discord
                     BorderThickness = new Thickness(2),
                     CornerRadius = new CornerRadius((Config.IconSize + 4) / 2.0),
                     Child = Config.VoiceAvatar
-                        ? (UIElement)DiscordStatusIcons.Apply(Avatar(member.Id, member.Avatar, Config.IconSize), Config.IconSize, _muted, _deafened, Math.Max(0.5, Math.Min(2, Config.IconEdge)))
+                        ? (UIElement)DiscordStatusIcons.Apply(Avatar(member.Id, member.Avatar, Config.IconSize), Config.IconSize, _muted, _deafened, Math.Max(0.5, Math.Min(2, Config.IconShadow)))
                         : new Ellipse { Width = 8, Height = 8, Fill = Brushes.Gray },
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 4, 0)

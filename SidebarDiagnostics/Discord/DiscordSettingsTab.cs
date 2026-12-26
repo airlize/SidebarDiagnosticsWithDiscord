@@ -107,7 +107,7 @@ namespace SidebarDiagnostics.Discord
             _detail.Children.Add(Check("CPUなどの表示より上に置く", c => c.AboveMonitors, (c, v) => c.AboveMonitors = v));
             _detail.Children.Add(Check("チャットを通話より上に置く", c => c.ChatFirst, (c, v) => c.ChatFirst = v));
             _detail.Children.Add(Choice("アイコンサイズ", new[] { 16, 20, 24, 32, 40 }, c => c.IconSize, (c, v) => c.IconSize = v));
-            _detail.Children.Add(EdgeSlider());
+            _detail.Children.Add(ShadowSlider());
             _detail.Children.Add(Choice("チャットの高さ", new[] { 160, 240, 320, 480, 640 }, c => c.ChatHeight, (c, v) => c.ChatHeight = v));
             _detail.Children.Add(Choice("上下の余白", new[] { 0, 4, 8, 16, 24 }, c => c.Spacing, (c, v) => c.Spacing = v));
 
@@ -176,16 +176,16 @@ namespace SidebarDiagnostics.Discord
             return _content;
         }
 
-        // ミュートアイコンの縁の太さ。0.5～2pxを0.5px刻みで選ぶ
-        private static FrameworkElement EdgeSlider()
+        // ミュートアイコンの影の大きさ。0.5～2pxを0.5px刻みで選ぶ
+        private static FrameworkElement ShadowSlider()
         {
-            Slider _slider = new Slider { Minimum = 0.5, Maximum = 2, TickFrequency = 0.5, IsSnapToTickEnabled = true, SmallChange = 0.5, LargeChange = 0.5, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight, Width = 160, Value = Config.IconEdge };
+            Slider _slider = new Slider { Minimum = 0.5, Maximum = 2, TickFrequency = 0.5, IsSnapToTickEnabled = true, SmallChange = 0.5, LargeChange = 0.5, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight, Width = 160, Value = Config.IconShadow };
             TextBlock _value = new TextBlock { Text = _slider.Value + "px", Width = 44, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
 
             _slider.ValueChanged += (s, e) =>
             {
                 _value.Text = _slider.Value + "px";
-                Config.IconEdge = _slider.Value;
+                Config.IconShadow = _slider.Value;
                 Service.ApplySettings();
             };
 
@@ -193,7 +193,7 @@ namespace SidebarDiagnostics.Discord
             _row.Children.Add(_slider);
             _row.Children.Add(_value);
 
-            return Labeled("ミュートの縁", _row);
+            return Labeled("ミュートの影", _row);
         }
 
         // 10～24pxを2px刻みで選ぶ。現在のサイズを右側に表示する
