@@ -34,17 +34,28 @@ namespace SidebarDiagnostics.Discord
             _root.Children.Add(Check("SERVER CHATを表示", c => c.ShowChat, (c, v) => c.ShowChat = v));
             _root.Children.Add(Check("サーバー名を表示（通話）", c => c.VoiceServer, (c, v) => c.VoiceServer = v));
             _root.Children.Add(Check("通知を表示", c => c.Notifications, (c, v) => c.Notifications = v));
-            _root.Children.Add(Check("アニメーション", c => c.Animations, (c, v) => c.Animations = v));
+            _root.Children.Add(Check("アニメーション（全体）", c => c.Animations, (c, v) => c.Animations = v));
             _root.Children.Add(Named("アニメーション速度", new[] { "低速", "標準", "高速" }, c => c.AnimationSpeed, (c, v) => c.AnimationSpeed = v));
 
-            StackPanel _detail = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+            StackPanel _detail;
 
-            _detail.Children.Add(Heading("全体"));
+            _detail = Group(_root, "全体");
             _detail.Children.Add(Check("Discordセクションを表示", c => c.ShowSection, (c, v) => c.ShowSection = v));
-            _detail.Children.Add(Check("「DISCORD」タイトル", c => c.ShowTitle, (c, v) => c.ShowTitle = v));
 
-            _detail.Children.Add(Heading("通話参加者"));
-            _detail.Children.Add(Check("セクションタイトル", c => c.VoiceTitle, (c, v) => c.VoiceTitle = v));
+            _detail = Group(_root, "見出し（表示と文字サイズ）");
+            _detail.Children.Add(Check("「DISCORD」を表示", c => c.ShowTitle, (c, v) => c.ShowTitle = v));
+            _detail.Children.Add(Size("DISCORD", c => c.TitleSize, (c, v) => c.TitleSize = v));
+            _detail.Children.Add(Check("「VOICE CHANNEL」を表示", c => c.VoiceTitle, (c, v) => c.VoiceTitle = v));
+            _detail.Children.Add(Size("VOICE CHANNEL", c => c.VoiceTitleSize, (c, v) => c.VoiceTitleSize = v));
+            _detail.Children.Add(Check("「SERVER CHAT」を表示", c => c.ChatTitle, (c, v) => c.ChatTitle = v));
+            _detail.Children.Add(Size("SERVER CHAT", c => c.ChatTitleSize, (c, v) => c.ChatTitleSize = v));
+
+            _detail = Group(_root, "チャットの文字サイズ");
+            _detail.Children.Add(Size("メッセージ本文", c => c.BodySize, (c, v) => c.BodySize = v));
+            _detail.Children.Add(Size("ユーザー名", c => c.NameSize, (c, v) => c.NameSize = v));
+            _detail.Children.Add(Size("投稿日時", c => c.TimeSize, (c, v) => c.TimeSize = v));
+
+            _detail = Group(_root, "通話参加者の表示項目");
             _detail.Children.Add(Check("ボイスチャンネル名", c => c.VoiceChannel, (c, v) => c.VoiceChannel = v));
             _detail.Children.Add(Check("参加人数", c => c.VoiceCount, (c, v) => c.VoiceCount = v));
             _detail.Children.Add(Check("プロフィールアイコン", c => c.VoiceAvatar, (c, v) => c.VoiceAvatar = v));
@@ -55,8 +66,7 @@ namespace SidebarDiagnostics.Discord
             _detail.Children.Add(Check("補足テキスト", c => c.VoiceHint, (c, v) => c.VoiceHint = v));
             _detail.Children.Add(Check("アイコンを横並びにする", c => c.HorizontalMembers, (c, v) => c.HorizontalMembers = v));
 
-            _detail.Children.Add(Heading("SERVER CHAT"));
-            _detail.Children.Add(Check("タイトル「SERVER CHAT」", c => c.ChatTitle, (c, v) => c.ChatTitle = v));
+            _detail = Group(_root, "SERVER CHATの表示項目");
             _detail.Children.Add(Check("サーバー名", c => c.ChatServer, (c, v) => c.ChatServer = v));
             _detail.Children.Add(Check("チャンネル名", c => c.ChatChannelName, (c, v) => c.ChatChannelName = v));
             _detail.Children.Add(Check("プロフィールアイコン", c => c.ChatAvatar, (c, v) => c.ChatAvatar = v));
@@ -65,7 +75,6 @@ namespace SidebarDiagnostics.Discord
             _detail.Children.Add(Check("投稿日時", c => c.ChatTime, (c, v) => c.ChatTime = v));
             _detail.Children.Add(Check("画像プレビュー", c => c.ChatImage, (c, v) => c.ChatImage = v));
             _detail.Children.Add(Check("補足テキスト", c => c.ChatHint, (c, v) => c.ChatHint = v));
-
             ComboBox _channels = new ComboBox { ItemsSource = Service.TextChannels.ToList(), DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = Service.ChatId };
             _channels.SelectionChanged += async (s, e) =>
             {
@@ -75,7 +84,7 @@ namespace SidebarDiagnostics.Discord
             _detail.Children.Add(Labeled("表示チャンネル", _channels));
             _detail.Children.Add(Choice("表示件数", new[] { 10, 20, 30, 50, 100 }, c => c.ChatCount, (c, v) => c.ChatCount = v));
 
-            _detail.Children.Add(Heading("通知"));
+            _detail = Group(_root, "通知");
             _detail.Children.Add(Check("入室通知", c => c.NotifyJoin, (c, v) => c.NotifyJoin = v));
             _detail.Children.Add(Check("退出通知", c => c.NotifyLeave, (c, v) => c.NotifyLeave = v));
             _detail.Children.Add(Check("新着メッセージ通知", c => c.NotifyMessage, (c, v) => c.NotifyMessage = v));
@@ -83,19 +92,23 @@ namespace SidebarDiagnostics.Discord
             _detail.Children.Add(Check("通知の補足テキスト", c => c.NotifyDetail, (c, v) => c.NotifyDetail = v));
             _detail.Children.Add(Choice("通知の表示秒数", new[] { 3, 5, 10, 20 }, c => c.NotifySeconds, (c, v) => c.NotifySeconds = v));
 
-            _detail.Children.Add(Heading("アニメーション"));
+            _detail = Group(_root, "アニメーション");
+            _detail.Children.Add(Check("参加者が入室したときのフェードイン", c => c.AnimJoin, (c, v) => c.AnimJoin = v));
+            _detail.Children.Add(Check("参加者が退出したときのフェードアウト", c => c.AnimLeave, (c, v) => c.AnimLeave = v));
+            _detail.Children.Add(Check("新着メッセージの出現", c => c.AnimMessage, (c, v) => c.AnimMessage = v));
+            _detail.Children.Add(Check("通知が現れる動き", c => c.AnimToastIn, (c, v) => c.AnimToastIn = v));
+            _detail.Children.Add(Check("通知が消える動き", c => c.AnimToastOut, (c, v) => c.AnimToastOut = v));
+            _detail.Children.Add(Check("通話・チャット欄の展開と折りたたみ", c => c.AnimExpand, (c, v) => c.AnimExpand = v));
             _detail.Children.Add(Named("スタイル", new[] { "標準", "シンプル" }, c => c.SimpleStyle ? 1 : 0, (c, v) => c.SimpleStyle = v == 1));
             _detail.Children.Add(Choice("時間（ミリ秒）", new[] { 150, 250, 400, 600 }, c => c.AnimationMs, (c, v) => c.AnimationMs = v));
-            _detail.Children.Add(Check("発話中の強調アニメーション", c => c.SpeakingPulse, (c, v) => c.SpeakingPulse = v));
+            _detail.Children.Add(Check("発話中アイコンの点滅", c => c.SpeakingPulse, (c, v) => c.SpeakingPulse = v));
 
-            _detail.Children.Add(Heading("レイアウト"));
+            _detail = Group(_root, "レイアウト");
             _detail.Children.Add(Check("CPUなどの表示より上に置く", c => c.AboveMonitors, (c, v) => c.AboveMonitors = v));
             _detail.Children.Add(Check("チャットを通話より上に置く", c => c.ChatFirst, (c, v) => c.ChatFirst = v));
             _detail.Children.Add(Choice("アイコンサイズ", new[] { 16, 20, 24, 32, 40 }, c => c.IconSize, (c, v) => c.IconSize = v));
             _detail.Children.Add(Choice("チャットの高さ", new[] { 160, 240, 320, 480, 640 }, c => c.ChatHeight, (c, v) => c.ChatHeight = v));
             _detail.Children.Add(Choice("上下の余白", new[] { 0, 4, 8, 16, 24 }, c => c.Spacing, (c, v) => c.Spacing = v));
-
-            _root.Children.Add(new Expander { Header = "詳細設定", Content = _detail, Margin = new Thickness(0, 10, 0, 0) });
 
             WrapPanel _buttons = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             _buttons.Children.Add(Button("接続設定…", () => new DiscordPanel().OpenSetup()));
@@ -155,9 +168,32 @@ namespace SidebarDiagnostics.Discord
             return _row;
         }
 
-        private static TextBlock Heading(string text)
+        private static StackPanel Group(Panel parent, string title)
         {
-            return new TextBlock { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 12, 0, 0) };
+            StackPanel _content = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
+            parent.Children.Add(new Expander { Header = title, Content = _content, Margin = new Thickness(0, 8, 0, 0) });
+            return _content;
+        }
+
+        // 10～24pxを2px刻みで選ぶ。現在のサイズを右側に表示する
+        private static FrameworkElement Size(string label, Func<DiscordConfig, int> get, Action<DiscordConfig, int> set)
+        {
+            Slider _slider = new Slider { Minimum = 10, Maximum = 24, TickFrequency = 2, IsSnapToTickEnabled = true, SmallChange = 2, LargeChange = 2, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight, Width = 160, Value = DiscordConfig.FontSize(get(Config)) };
+            TextBlock _value = new TextBlock { Text = (int)_slider.Value + "px", Width = 44, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+
+            _slider.ValueChanged += (s, e) =>
+            {
+                int _size = (int)Math.Round(_slider.Value);
+                _value.Text = _size + "px";
+                set(Config, _size);
+                Service.ApplySettings();
+            };
+
+            StackPanel _row = new StackPanel { Orientation = Orientation.Horizontal };
+            _row.Children.Add(_slider);
+            _row.Children.Add(_value);
+
+            return Labeled(label, _row);
         }
 
         private static Button Button(string label, Action action)

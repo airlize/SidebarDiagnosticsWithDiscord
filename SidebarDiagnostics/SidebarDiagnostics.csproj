@@ -265,6 +265,8 @@
     <!-- Discord機能 (2026-12-26 追加) -->
     <Compile Include="Discord\DiscordAnimator.cs" />
     <Compile Include="Discord\DiscordConfig.cs" />
+    <Compile Include="Discord\DiscordImageViewer.cs" />
+    <Compile Include="Discord\DiscordLinks.cs" />
     <Compile Include="Discord\DiscordPanel.cs" />
     <Compile Include="Discord\DiscordRpc.cs" />
     <Compile Include="Discord\DiscordService.cs" />

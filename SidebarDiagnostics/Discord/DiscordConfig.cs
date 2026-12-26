@@ -70,6 +70,30 @@ namespace SidebarDiagnostics.Discord
         public bool SimpleStyle { get; set; }
         public bool SpeakingPulse { get; set; } = true;
 
+        // アニメーションの個別設定（Animations が false ならすべて停止）
+        public bool AnimJoin { get; set; } = true;
+        public bool AnimLeave { get; set; } = true;
+        public bool AnimMessage { get; set; } = true;
+        public bool AnimToastIn { get; set; } = true;
+        public bool AnimToastOut { get; set; } = true;
+        public bool AnimExpand { get; set; } = true;
+
+        // 文字サイズ（0 は本体の文字サイズに合わせる）
+        public int TitleSize { get; set; }
+        public int VoiceTitleSize { get; set; }
+        public int ChatTitleSize { get; set; }
+        public int BodySize { get; set; }
+        public int NameSize { get; set; }
+        public int TimeSize { get; set; }
+
+        /// <summary>実際に使う文字サイズ。10～24の偶数にそろえる。</summary>
+        public static int FontSize(int value)
+        {
+            if (value <= 0) value = Framework.Settings.Instance.FontSetting.FontSize;
+
+            return Math.Max(10, Math.Min(24, value / 2 * 2));
+        }
+
         /// <summary>表示の設定だけを初期値に戻す。接続情報と選んだチャンネルは残す。</summary>
         public DiscordConfig Defaults()
         {

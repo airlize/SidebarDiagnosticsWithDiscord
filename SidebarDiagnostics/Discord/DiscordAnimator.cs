@@ -33,9 +33,9 @@ namespace SidebarDiagnostics.Discord
         }
 
         /// <summary>フェードイン。標準スタイルでは横から少しずらして表示する。</summary>
-        public static void Appear(FrameworkElement element, double offsetX = -12)
+        public static void Appear(FrameworkElement element, bool enabled, double offsetX = -12)
         {
-            if (!Config.Animations) return;
+            if (!Config.Animations || !enabled) return;
 
             element.BeginAnimation(UIElement.OpacityProperty, Create(0, 1));
 
@@ -47,9 +47,9 @@ namespace SidebarDiagnostics.Discord
             }
         }
 
-        public static void Disappear(UIElement element, Action done)
+        public static void Disappear(UIElement element, bool enabled, Action done)
         {
-            if (!Enabled(element))
+            if (!enabled || !Enabled(element))
             {
                 done();
                 return;
@@ -66,7 +66,7 @@ namespace SidebarDiagnostics.Discord
             element.BeginAnimation(UIElement.OpacityProperty, null);
             element.LayoutTransform = Transform.Identity;
 
-            if (!Config.Animations)
+            if (!Config.Animations || !Config.AnimExpand)
             {
                 element.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 return;

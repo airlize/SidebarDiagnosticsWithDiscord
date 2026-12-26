@@ -64,13 +64,16 @@ namespace SidebarDiagnostics.Models
 
             TextAlign = Framework.Settings.Instance.TextAlign;
 
-            FontSettingItems = new FontSetting[5]
+            FontSettingItems = new FontSetting[8]
             {
                 FontSetting.x10,
                 FontSetting.x12,
                 FontSetting.x14,
                 FontSetting.x16,
-                FontSetting.x18
+                FontSetting.x18,
+                FontSetting.x20,
+                FontSetting.x22,
+                FontSetting.x24
             };
 
             FontSetting = Framework.Settings.Instance.FontSetting;

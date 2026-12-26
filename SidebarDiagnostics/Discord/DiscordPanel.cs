@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -15,13 +16,14 @@ namespace SidebarDiagnostics.Discord
     {
         private const int CACHE_LIMIT = 100;
 
+        private static readonly Brush LINK = new SolidColorBrush(Color.FromRgb(0x4E, 0xA8, 0xFF));
         private static readonly Color SPEAKING_COLOR = Color.FromRgb(0x3B, 0xD1, 0x6F);
         private static readonly Dictionary<string, BitmapImage> _images = new Dictionary<string, BitmapImage>();
         private static readonly Queue<string> _imageOrder = new Queue<string>();
 
         private readonly DiscordService _service = DiscordService.Instance;
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        private readonly TextBlock _title = new TextBlock { Text = "DISCORD", FontWeight = FontWeights.Bold, Cursor = System.Windows.Input.Cursors.Hand };
+        private readonly TextBlock _title = new TextBlock { Text = "DISCORD", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.Bold, Cursor = System.Windows.Input.Cursors.Hand };
         private readonly TextBlock _voiceTitle = new TextBlock { TextWrapping = TextWrapping.Wrap, Cursor = System.Windows.Input.Cursors.Hand };
         private readonly TextBlock _voiceInfo = new TextBlock { TextWrapping = TextWrapping.Wrap };
         private readonly WrapPanel _members = new WrapPanel();
@@ -30,6 +32,7 @@ namespace SidebarDiagnostics.Discord
         private readonly TextBlock _chatArrow = new TextBlock { Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 4, 0) };
         private readonly TextBlock _chatHint = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.7 };
         private readonly TextBlock _chatTitle = new TextBlock { TextWrapping = TextWrapping.Wrap, Cursor = System.Windows.Input.Cursors.Hand };
+        private readonly DockPanel _chatHeader = new DockPanel();
         private readonly StackPanel _chat = new StackPanel();
         private readonly ScrollViewer _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         private readonly Dictionary<string, Border> _rings = new Dictionary<string, Border>();
@@ -40,7 +43,6 @@ namespace SidebarDiagnostics.Discord
 
         public DiscordPanel()
         {
-            DockPanel _chatHeader = new DockPanel { Margin = new Thickness(0, 8, 0, 4) };
             _chatHeader.Children.Add(_chatArrow);
             _chatHeader.Children.Add(_chatTitle);
 
@@ -152,6 +154,7 @@ namespace SidebarDiagnostics.Discord
             Visibility = Show(Config.Enabled && Config.ShowSection);
             Margin = new Thickness(0, Config.Spacing, 0, Config.Spacing);
             _title.Visibility = Show(Config.ShowTitle);
+            _title.FontSize = DiscordConfig.FontSize(Config.TitleSize);
             _scroll.MaxHeight = Config.ChatHeight;
             _members.Orientation = Config.HorizontalMembers ? Orientation.Horizontal : Orientation.Vertical;
 
@@ -185,10 +188,13 @@ namespace SidebarDiagnostics.Discord
         private void RenderVoice()
         {
             bool _joined = _service.VoiceId != null;
-            bool _open = !Config.VoiceCollapsed;
+            // 見出しを消すと開閉ボタンもなくなるので、その間は常に展開する
+            bool _open = !Config.VoiceTitle || !Config.VoiceCollapsed;
 
             _voiceSection.Visibility = Show(Config.ShowVoice);
-            _voiceTitle.Text = (_open ? "▾" : "▸") + (Config.VoiceTitle ? " VOICE CHANNEL" : "");
+            _voiceTitle.Visibility = Show(Config.VoiceTitle);
+            _voiceTitle.FontSize = DiscordConfig.FontSize(Config.VoiceTitleSize);
+            _voiceTitle.Text = (_open ? "▾" : "▸") + " VOICE CHANNEL";
 
             List<string> _lines = new List<string>();
 
@@ -242,7 +248,7 @@ namespace SidebarDiagnostics.Discord
                 DockPanel _gone = _rows[_id];
                 _rows.Remove(_id);
                 _rings.Remove(_id);
-                DiscordAnimator.Disappear(_gone, () => _members.Children.Remove(_gone));
+                DiscordAnimator.Disappear(_gone, Config.AnimLeave, () => _members.Children.Remove(_gone));
             }
 
             int _index = 0;
@@ -260,7 +266,7 @@ namespace SidebarDiagnostics.Discord
 
                 FillMember(_row, _member);
 
-                if (_isNew && _sameChannel) DiscordAnimator.Appear(_row);
+                if (_isNew && _sameChannel) DiscordAnimator.Appear(_row, Config.AnimJoin);
 
                 _index++;
             }
@@ -325,6 +331,8 @@ namespace SidebarDiagnostics.Discord
 
             string _preview = Config.ChatBody ? (message.Text ?? "").Replace('\n', ' ') : null;
 
+            if (_preview == "" && message.Images.Count > 0) _preview = "[画像]";
+
             Notify("新着メッセージ", message.Author + " さん", _preview);
         }
 
@@ -357,31 +365,47 @@ namespace SidebarDiagnostics.Discord
 
             while (_toasts.Children.Count > 3) _toasts.Children.RemoveAt(0);
 
-            DiscordAnimator.Appear(_toast, 60);
+            DiscordAnimator.Appear(_toast, Config.AnimToastIn, 60);
 
             System.Windows.Threading.DispatcherTimer _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(Config.NotifySeconds) };
             _timer.Tick += (s, e) =>
             {
                 _timer.Stop();
-                DiscordAnimator.Disappear(_toast, () => _toasts.Children.Remove(_toast));
+                DiscordAnimator.Disappear(_toast, Config.AnimToastOut, () => _toasts.Children.Remove(_toast));
             };
             _timer.Start();
         }
 
         private void RenderChatTitle()
         {
-            bool _open = !Config.ChatCollapsed;
+            bool _open = !Config.ChatTitle || !Config.ChatCollapsed;
             List<string> _parts = new List<string>();
 
-            if (Config.ChatTitle) _parts.Add("SERVER CHAT");
             if (Config.ChatServer && _service.GuildName != null) _parts.Add(_service.GuildName);
 
             if (_service.ChatName == null) _parts.Add("（チャンネルを選択）");
             else if (Config.ChatChannelName) _parts.Add("#" + _service.ChatName);
 
             _chatSection.Visibility = Show(Config.ShowChat && _service.GuildId != null);
+
+            _chatTitle.Inlines.Clear();
+
+            if (Config.ChatTitle)
+            {
+                _chatTitle.Inlines.Add(new Run("SERVER CHAT  ") { FontSize = DiscordConfig.FontSize(Config.ChatTitleSize) });
+            }
+
+            _chatTitle.Inlines.Add(new Run(string.Join("  ", _parts)));
+
             _chatArrow.Text = _open ? "▾" : "▸";
-            _chatTitle.Text = string.Join("  ", _parts);
+            _chatArrow.FontSize = DiscordConfig.FontSize(Config.ChatTitle ? Config.ChatTitleSize : 0);
+            _chatArrow.Visibility = Show(Config.ChatTitle);
+
+            bool _header = Config.ChatTitle || _parts.Count > 0;
+            _chatHeader.Visibility = Show(_header);
+            _chatHeader.Margin = new Thickness(0, 8, 0, 4);
+            _chatSection.Margin = new Thickness(0, _header ? 0 : 4, 0, 0);
+
             if (_chatOpen != _open)
             {
                 bool _first = _chatOpen == null;
@@ -426,7 +450,7 @@ namespace SidebarDiagnostics.Discord
             {
                 FrameworkElement _row = Row(message);
                 _chat.Children.Insert(Math.Min(_service.Messages.IndexOf(message), _chat.Children.Count), _row);
-                DiscordAnimator.Appear(_row);
+                DiscordAnimator.Appear(_row, Config.AnimMessage);
             }
 
             // 過去を読んでいる間は勝手にスクロールしない
@@ -466,19 +490,32 @@ namespace SidebarDiagnostics.Discord
 
             if (_head.Count > 0)
             {
-                _body.Children.Add(new TextBlock { Text = string.Join("  ", _head), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                TextBlock _header = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+
+                if (Config.ChatName) _header.Inlines.Add(new Run(message.Author + "  ") { FontSize = DiscordConfig.FontSize(Config.NameSize) });
+                if (Config.ChatTime) _header.Inlines.Add(new Run(_head[_head.Count - 1]) { FontSize = DiscordConfig.FontSize(Config.TimeSize) });
+
+                _body.Children.Add(_header);
             }
 
             if (Config.ChatBody && !string.IsNullOrEmpty(message.Text))
             {
-                _body.Children.Add(new TextBlock { Text = message.Text, TextWrapping = TextWrapping.Wrap });
+                TextBlock _text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = DiscordConfig.FontSize(Config.BodySize) };
+                DiscordLinks.Fill(_text, message.Text, LINK);
+                _body.Children.Add(_text);
             }
 
-            BitmapImage _preview = !Config.ChatImage || message.ImageUrl == null ? null : Load(message.ImageUrl, 240);
-
-            if (_preview != null)
+            if (!Config.ChatImage && message.Images.Count > 0)
             {
-                _body.Children.Add(new Image { Source = _preview, MaxHeight = 100, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
+                _body.Children.Add(new TextBlock { Text = "[画像]", Opacity = 0.7 });
+            }
+
+            if (Config.ChatImage)
+            {
+                foreach (DiscordImage _image in message.Images)
+                {
+                    _body.Children.Add(Thumbnail(_image));
+                }
             }
 
             _row.Children.Add(_body);
@@ -500,6 +537,82 @@ namespace SidebarDiagnostics.Discord
             return new Ellipse { Width = size, Height = size, Fill = _fill };
         }
 
+        // 高さを固定して、読み込みの前後や失敗時にレイアウトがずれないようにする
+        private FrameworkElement Thumbnail(DiscordImage source)
+        {
+            TextBlock _note = new TextBlock { Text = "読み込み中…", Opacity = 0.7, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Image _picture = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+            Grid _box = new Grid { Height = 100, Margin = new Thickness(0, 4, 0, 0), Background = new SolidColorBrush(Color.FromArgb(0x20, 0x80, 0x80, 0x80)), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "クリックで拡大" };
+
+            _box.Children.Add(_note);
+            _box.Children.Add(_picture);
+            _box.MouseLeftButtonUp += (s, e) =>
+            {
+                DiscordImageViewer.Open(Window.GetWindow(this), source);
+                e.Handled = true;
+            };
+
+            Action _failed = () =>
+            {
+                _picture.Source = null;
+                _note.Text = "画像を読み込めませんでした";
+                _note.Visibility = Visibility.Visible;
+            };
+
+            BitmapImage _bitmap = null;
+
+            try
+            {
+                _bitmap = Load(source.Url, 320);
+            }
+            catch (Exception)
+            {
+                // 下でエラー表示にする
+            }
+
+            if (_bitmap == null)
+            {
+                _failed();
+                return _box;
+            }
+
+            _picture.Source = _bitmap;
+
+            if (!_bitmap.IsDownloading)
+            {
+                _note.Visibility = Visibility.Collapsed;
+                return _box;
+            }
+
+            // キャッシュした画像に行が参照され続けないよう、完了したら購読を解除する
+            EventHandler _done = null;
+            EventHandler<ExceptionEventArgs> _error = null;
+
+            Action _detach = () =>
+            {
+                _bitmap.DownloadCompleted -= _done;
+                _bitmap.DownloadFailed -= _error;
+                _bitmap.DecodeFailed -= _error;
+            };
+
+            _done = (s, e) =>
+            {
+                _detach();
+                _note.Visibility = Visibility.Collapsed;
+            };
+            _error = (s, e) =>
+            {
+                _detach();
+                _failed();
+            };
+
+            _bitmap.DownloadCompleted += _done;
+            _bitmap.DownloadFailed += _error;
+            _bitmap.DecodeFailed += _error;
+
+            return _box;
+        }
+
         // Discordの配信元の画像だけを読み込み、件数に上限を設けて再利用する
         private static BitmapImage Load(string url, int width)
         {
@@ -510,7 +623,8 @@ namespace SidebarDiagnostics.Discord
             Uri _uri;
 
             if (!Uri.TryCreate(url, UriKind.Absolute, out _uri) || _uri.Scheme != "https" ||
-                (_uri.Host != "cdn.discordapp.com" && _uri.Host != "media.discordapp.net"))
+                (_uri.Host != "cdn.discordapp.com" && _uri.Host != "media.discordapp.net" &&
+                 _uri.Host != "images-ext-1.discordapp.net" && _uri.Host != "images-ext-2.discordapp.net"))
             {
                 return null;
             }
@@ -522,6 +636,7 @@ namespace SidebarDiagnostics.Discord
             _image.CacheOption = BitmapCacheOption.OnLoad;
             _image.EndInit();
             _image.DownloadFailed += (s, e) => _images.Remove(url);
+            _image.DecodeFailed += (s, e) => _images.Remove(url);
 
             _images[url] = _image;
             _imageOrder.Enqueue(url);
@@ -538,6 +653,13 @@ namespace SidebarDiagnostics.Discord
         {
             ContextMenu _menu = new ContextMenu { PlacementTarget = target };
 
+            if (_service.TextChannels.Count > 0)
+            {
+                MenuItem _channels = new MenuItem { Header = "表示するチャンネル" };
+                AddChannels(_channels);
+                _menu.Items.Add(_channels);
+            }
+
             _menu.Items.Add(Item("接続設定…", ShowSetup));
             _menu.Items.Add(Item("再接続", _service.Restart));
             _menu.Items.Add(Item("ログアウト（保存した認証を削除）", () => _service.SetClientId(null)));
@@ -553,15 +675,19 @@ namespace SidebarDiagnostics.Discord
         {
             ContextMenu _menu = new ContextMenu { PlacementTarget = _chatTitle, MaxHeight = 400 };
 
+            AddChannels(_menu);
+            _menu.IsOpen = true;
+        }
+
+        private void AddChannels(ItemsControl target)
+        {
             foreach (KeyValuePair<string, string> _channel in _service.TextChannels)
             {
                 string _id = _channel.Key;
                 MenuItem _item = Item("#" + _channel.Value.Replace("_", "__"), async () => await _service.SelectChat(_id));
                 _item.IsChecked = _id == _service.ChatId;
-                _menu.Items.Add(_item);
+                target.Items.Add(_item);
             }
-
-            _menu.IsOpen = true;
         }
 
         private static MenuItem Item(string header, Action action)

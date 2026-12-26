@@ -707,6 +707,31 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        // 20～24px (2026-12-26 追加)
+        public static FontSetting x20
+        {
+            get
+            {
+                return new FontSetting(20);
+            }
+        }
+
+        public static FontSetting x22
+        {
+            get
+            {
+                return new FontSetting(22);
+            }
+        }
+
+        public static FontSetting x24
+        {
+            get
+            {
+                return new FontSetting(24);
+            }
+        }
+
         [JsonProperty]
         public int FontSize { get; set; }
 
@@ -747,6 +772,15 @@ namespace SidebarDiagnostics.Framework
 
                     case 18:
                         return 32;
+
+                    case 20:
+                        return 36;
+
+                    case 22:
+                        return 40;
+
+                    case 24:
+                        return 44;
                 }
             }
         }

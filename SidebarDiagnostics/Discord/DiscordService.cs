@@ -18,8 +18,15 @@ namespace SidebarDiagnostics.Discord
 
     internal sealed class ChatMessage
     {
-        public string Id, AuthorId, Author, Avatar, Text, ImageUrl;
+        public string Id, AuthorId, Author, Avatar, Text;
+        public List<DiscordImage> Images = new List<DiscordImage>();
         public DateTimeOffset Time;
+    }
+
+    internal sealed class DiscordImage
+    {
+        public string Url;
+        public int Width;
     }
 
     /// <summary>接続、認証、購読と表示状態の管理。サイドバーを作り直しても接続は維持する。</summary>
@@ -643,7 +650,7 @@ namespace SidebarDiagnostics.Discord
 
             if (data["content"] != null || _isNew)
             {
-                _message.Text = Describe(data, out _message.ImageUrl);
+                _message.Text = Describe(data, _message.Images);
             }
 
             if (_isNew)
@@ -665,26 +672,25 @@ namespace SidebarDiagnostics.Discord
             if (notify) MessageChanged?.Invoke(_message);
         }
 
-        private static string Describe(JObject data, out string imageUrl)
+        private static string Describe(JObject data, List<DiscordImage> images)
         {
-            imageUrl = null;
+            images.Clear();
             List<string> _parts = new List<string>();
 
             if (Text(data["content"]) != null) _parts.Add((string)data["content"]);
 
             foreach (JObject _file in (data["attachments"] as JArray ?? new JArray()).OfType<JObject>())
             {
-                string _type = Text(_file["content_type"]) ?? "";
-                string _url = Text(_file["proxy_url"]);
-
-                if (imageUrl == null && _url != null && (_type == "image/png" || _type == "image/jpeg" || _type == "image/gif"))
-                {
-                    imageUrl = _url;
-                }
-                else
+                if (!IsImage(_file) || !AddImage(images, _file))
                 {
                     _parts.Add("[添付: " + Text(_file["filename"]) + "]");
                 }
+            }
+
+            // 画像のURLだけを投稿した場合の埋め込み
+            foreach (JObject _embed in (data["embeds"] as JArray ?? new JArray()).OfType<JObject>())
+            {
+                if (Text(_embed["type"]) == "image") AddImage(images, (_embed["image"] ?? _embed["thumbnail"]) as JObject);
             }
 
             foreach (JObject _sticker in (data["sticker_items"] as JArray ?? new JArray()).OfType<JObject>())
@@ -692,15 +698,45 @@ namespace SidebarDiagnostics.Discord
                 _parts.Add("[スタンプ: " + Text(_sticker["name"]) + "]");
             }
 
-            if ((data["embeds"] as JArray)?.Count > 0 && _parts.Count == 0) _parts.Add("[埋め込み]");
+            if ((data["embeds"] as JArray)?.Count > 0 && _parts.Count == 0 && images.Count == 0) _parts.Add("[埋め込み]");
 
-            if (_parts.Count == 0 && imageUrl == null)
+            if (_parts.Count == 0 && images.Count == 0)
             {
                 int _type = data["type"]?.Type == JTokenType.Integer ? (int)data["type"] : 0;
                 _parts.Add(_type == 0 || _type == 19 ? "(本文なし)" : "[システムメッセージ]");
             }
 
             return string.Join("\n", _parts);
+        }
+
+        private static bool IsImage(JObject file)
+        {
+            string _type = Text(file["content_type"]);
+
+            if (_type != null) return _type == "image/png" || _type == "image/jpeg" || _type == "image/gif" || _type == "image/webp";
+
+            string _name = (Text(file["filename"]) ?? "").ToLowerInvariant();
+
+            return _name.EndsWith(".png") || _name.EndsWith(".jpg") || _name.EndsWith(".jpeg") || _name.EndsWith(".gif") || _name.EndsWith(".webp");
+        }
+
+        private static bool AddImage(List<DiscordImage> images, JObject source)
+        {
+            string _url = Text(source?["proxy_url"]) ?? Text(source?["proxyURL"]);
+
+            if (_url == null || images.Count >= 4) return false;
+
+            // WebPはWindows標準の表示機能で開けない場合があるため、PNGに変換して受け取る
+            string _path = _url.Split('?')[0].ToLowerInvariant();
+
+            if (_path.EndsWith(".webp") || Text(source["content_type"]) == "image/webp")
+            {
+                _url += (_url.Contains("?") ? "&" : "?") + "format=png";
+            }
+
+            int _width = source["width"]?.Type == JTokenType.Integer ? (int)source["width"] : 0;
+            images.Add(new DiscordImage { Url = _url, Width = _width });
+            return true;
         }
 
         private void Clear()
