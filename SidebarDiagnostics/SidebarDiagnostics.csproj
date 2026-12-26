@@ -267,6 +267,7 @@
     <Compile Include="Discord\DiscordPanel.cs" />
     <Compile Include="Discord\DiscordRpc.cs" />
     <Compile Include="Discord\DiscordService.cs" />
+    <Compile Include="Discord\DiscordSettingsTab.cs" />
     <Compile Include="Commands.cs" />
     <Compile Include="Constants.cs" />
     <Compile Include="Converters.cs" />

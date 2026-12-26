@@ -22,6 +22,9 @@ namespace SidebarDiagnostics
         {
             InitializeComponent();
 
+            // Discordタブ (2026-12-26 追加)
+            Discord.DiscordSettingsTab.AddTo(this);
+
             DataContext = Model = new SettingsModel(sidebar);
 
             Owner = sidebar;

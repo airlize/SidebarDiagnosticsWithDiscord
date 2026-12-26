@@ -14,6 +14,52 @@ namespace SidebarDiagnostics.Discord
         public int ChatCount { get; set; } = 30;
         public Dictionary<string, string> ChatChannels { get; set; } = new Dictionary<string, string>();
 
+        // 基本設定
+        public bool Enabled { get; set; } = true;
+        public bool ShowSection { get; set; } = true;
+        public bool ShowVoice { get; set; } = true;
+        public bool ShowChat { get; set; } = true;
+        public bool ShowTitle { get; set; } = true;
+
+        // 通話
+        public bool VoiceTitle { get; set; } = true;
+        public bool VoiceServer { get; set; } = true;
+        public bool VoiceChannel { get; set; } = true;
+        public bool VoiceCount { get; set; } = true;
+        public bool VoiceAvatar { get; set; } = true;
+        public bool VoiceName { get; set; } = true;
+        public bool VoiceSpeaking { get; set; } = true;
+        public bool VoiceMute { get; set; } = true;
+        public bool VoiceDeaf { get; set; } = true;
+        public bool VoiceHint { get; set; } = true;
+
+        // SERVER CHAT
+        public bool ChatTitle { get; set; } = true;
+        public bool ChatServer { get; set; } = false;
+        public bool ChatChannelName { get; set; } = true;
+        public bool ChatAvatar { get; set; } = true;
+        public bool ChatName { get; set; } = true;
+        public bool ChatBody { get; set; } = true;
+        public bool ChatTime { get; set; } = true;
+        public bool ChatImage { get; set; } = true;
+        public bool ChatHint { get; set; } = true;
+
+        // レイアウト
+        public bool AboveMonitors { get; set; } = false;
+        public bool ChatFirst { get; set; } = false;
+        public bool HorizontalMembers { get; set; } = false;
+        public int IconSize { get; set; } = 24;
+        public int ChatHeight { get; set; } = 320;
+        public int Spacing { get; set; } = 8;
+        public bool VoiceCollapsed { get; set; }
+        public bool ChatCollapsed { get; set; }
+
+        /// <summary>表示の設定だけを初期値に戻す。接続情報と選んだチャンネルは残す。</summary>
+        public DiscordConfig Defaults()
+        {
+            return new DiscordConfig { ClientId = ClientId, ChatChannels = ChatChannels };
+        }
+
         private static string Folder
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SidebarDiagnostics"); }

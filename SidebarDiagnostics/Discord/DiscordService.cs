@@ -53,10 +53,47 @@ namespace SidebarDiagnostics.Discord
         public event Action<ChatMessage> MessageChanged;
         public event Action<string> MessageRemoved;
         public event Action StatusChanged;
+        public event Action ConfigChanged;
+
+        private bool _chatUsed, _speakingUsed;
+
+        private bool ChatWanted { get { return Config.ShowSection && Config.ShowChat; } }
+        private bool SpeakingWanted { get { return Config.ShowSection && Config.ShowVoice && Config.VoiceSpeaking; } }
+
+        /// <summary>設定を保存して画面に反映する。購読内容が変わるときだけ接続し直す。</summary>
+        public void ApplySettings()
+        {
+            Config.Save();
+
+            if (!Config.Enabled)
+            {
+                if (_cancel != null) Restart();
+            }
+            else if (_cancel == null)
+            {
+                Start();
+            }
+            else if (_chatUsed != ChatWanted || _speakingUsed != SpeakingWanted)
+            {
+                Restart();
+            }
+            else
+            {
+                while (Messages.Count > Math.Max(1, Config.ChatCount)) Messages.RemoveAt(0);
+            }
+
+            ConfigChanged?.Invoke();
+        }
+
+        public void ResetSettings()
+        {
+            Config = Config.Defaults();
+            ApplySettings();
+        }
 
         public void Start()
         {
-            if (_cancel != null)
+            if (_cancel != null || !Config.Enabled)
             {
                 return;
             }
@@ -67,6 +104,8 @@ namespace SidebarDiagnostics.Discord
                 return;
             }
 
+            _chatUsed = ChatWanted;
+            _speakingUsed = SpeakingWanted;
             _cancel = new CancellationTokenSource();
             Task _running = Run(_cancel.Token);
         }
@@ -314,7 +353,7 @@ namespace SidebarDiagnostics.Discord
 
                 if (VoiceId != null && VoiceId != _newId)
                 {
-                    await Subscribe("UNSUBSCRIBE", VoiceId, VOICE_EVENTS);
+                    await Subscribe("UNSUBSCRIBE", VoiceId, VoiceEvents());
                 }
 
                 bool _subscribe = _newId != null && _newId != VoiceId;
@@ -330,7 +369,7 @@ namespace SidebarDiagnostics.Discord
 
                 if (_subscribe)
                 {
-                    await Subscribe("SUBSCRIBE", _newId, VOICE_EVENTS);
+                    await Subscribe("SUBSCRIBE", _newId, VoiceEvents());
                 }
 
                 await SwitchGuild((string)_channel?["guild_id"]);
@@ -340,6 +379,12 @@ namespace SidebarDiagnostics.Discord
             {
                 _switchLock.Release();
             }
+        }
+
+        // 発話表示がOFFなら、発話イベントは受け取らない
+        private string[] VoiceEvents()
+        {
+            return _speakingUsed ? VOICE_EVENTS : VOICE_EVENTS.Take(3).ToArray();
         }
 
         private async Task SwitchGuild(string guildId)
@@ -377,7 +422,7 @@ namespace SidebarDiagnostics.Discord
 
         public async Task SelectChat(string channelId)
         {
-            if (GuildId == null || channelId == ChatId) return;
+            if (_rpc == null || GuildId == null || channelId == ChatId) return;
 
             await _switchLock.WaitAsync();
 
@@ -414,7 +459,7 @@ namespace SidebarDiagnostics.Discord
 
         private async Task JoinChat(string channelId)
         {
-            if (!TextChannels.Any(c => c.Key == channelId)) return;
+            if (!ChatWanted || !TextChannels.Any(c => c.Key == channelId)) return;
 
             ChatId = channelId;
             ChatName = TextChannels.First(c => c.Key == channelId).Value;
