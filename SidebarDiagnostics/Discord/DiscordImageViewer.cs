@@ -11,10 +11,11 @@ namespace SidebarDiagnostics.Discord
     internal sealed class DiscordImageViewer : Window
     {
         private const double MIN_ZOOM = 0.25, MAX_ZOOM = 8;
+        private const double SCREEN_RATIO = 0.6;
 
         private static DiscordImageViewer _current;
 
-        private readonly Image _image = new Image { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(48), Cursor = Cursors.Hand };
+        private readonly Image _image = new Image { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(16, 56, 16, 16), Cursor = Cursors.Hand };
         private readonly TextBlock _message = new TextBlock { Text = "読み込み中…", Foreground = Brushes.White, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         private readonly ScaleTransform _scale = new ScaleTransform(1, 1);
         private readonly TranslateTransform _move = new TranslateTransform();
@@ -34,7 +35,8 @@ namespace SidebarDiagnostics.Discord
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true;
-            Background = new SolidColorBrush(Color.FromArgb(0xE0, 0, 0, 0));
+            // 周りは透明にする（透明度を1にしておくと、外側のクリックを受け取れる）
+            Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
             Topmost = true;
             ShowInTaskbar = false;
 
@@ -61,10 +63,38 @@ namespace SidebarDiagnostics.Discord
             _root.Children.Add(_image);
             _root.Children.Add(_message);
             _root.Children.Add(_tools);
-            Content = _root;
+            // 画面の約60%の枠を中央に置く
+            Border _card = new Border
+            {
+                Child = _root,
+                Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1E, 0x1E, 0x1E)),
+                CornerRadius = new CornerRadius(8),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid _screen = new Grid { Background = Brushes.Transparent };
+            _screen.Children.Add(_card);
+            _screen.SizeChanged += (s, e) =>
+            {
+                _card.Width = e.NewSize.Width * SCREEN_RATIO;
+                _card.Height = e.NewSize.Height * SCREEN_RATIO;
+                Fit();
+            };
+            _screen.MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.OriginalSource == _screen) Close();
+            };
+            Content = _screen;
+
+            // 別の画面や別のアプリをクリックした場合も閉じる
+            bool _closing = false;
+            Closing += (s, e) => _closing = true;
+            Deactivated += (s, e) => { if (!_closing) Close(); };
 
             _root.MouseLeftButtonDown += (s, e) =>
             {
+                e.Handled = true;
+
                 if (e.OriginalSource != _image)
                 {
                     Close();
@@ -139,8 +169,8 @@ namespace SidebarDiagnostics.Discord
 
         private Point FromCenter(MouseEventArgs e)
         {
-            Point _point = e.GetPosition((IInputElement)Content);
-            FrameworkElement _root = (FrameworkElement)Content;
+            FrameworkElement _root = (FrameworkElement)_image.Parent;
+            Point _point = e.GetPosition(_root);
             return new Point(_point.X - _root.ActualWidth / 2, _point.Y - _root.ActualHeight / 2);
         }
 

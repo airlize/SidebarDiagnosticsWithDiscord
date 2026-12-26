@@ -85,14 +85,14 @@ namespace SidebarDiagnostics.Discord
 
                 Uri _uri = _part.Value;
                 Hyperlink _link = new Hyperlink(new Run(_part.Key)) { Foreground = linkColor, ToolTip = _uri.AbsoluteUri };
-                _link.Click += (s, e) => Open(_uri);
+                _link.Click += (s, e) => Launch(_uri.AbsoluteUri);
                 block.Inlines.Add(_link);
             }
         }
 
         // このアプリは管理者権限で動くため、直接起動するとブラウザまで管理者権限になる。
         // ショートカットを作ってエクスプローラーに開かせ、通常の権限で起動する。
-        private static void Open(Uri uri)
+        public static void Launch(string url)
         {
             try
             {
@@ -100,13 +100,13 @@ namespace SidebarDiagnostics.Discord
                 string _file = Path.Combine(_folder, "link.url");
 
                 Directory.CreateDirectory(_folder);
-                File.WriteAllText(_file, "[InternetShortcut]\r\nURL=" + uri.AbsoluteUri + "\r\n");
+                File.WriteAllText(_file, "[InternetShortcut]\r\nURL=" + url + "\r\n");
 
                 Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + _file + "\"");
             }
             catch (Exception e)
             {
-                MessageBox.Show("リンクを開けませんでした: " + e.Message, "Discord");
+                MessageBox.Show("開けませんでした: " + e.Message, "Discord");
             }
         }
     }

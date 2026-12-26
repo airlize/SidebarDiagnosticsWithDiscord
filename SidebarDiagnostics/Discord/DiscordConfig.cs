@@ -31,7 +31,6 @@ namespace SidebarDiagnostics.Discord
         public bool VoiceSpeaking { get; set; } = true;
         public bool VoiceMute { get; set; } = true;
         public bool VoiceDeaf { get; set; } = true;
-        public bool VoiceHint { get; set; } = true;
 
         // SERVER CHAT
         public bool ChatTitle { get; set; } = true;
@@ -42,7 +41,6 @@ namespace SidebarDiagnostics.Discord
         public bool ChatBody { get; set; } = true;
         public bool ChatTime { get; set; } = true;
         public bool ChatImage { get; set; } = true;
-        public bool ChatHint { get; set; } = true;
 
         // レイアウト
         public bool AboveMonitors { get; set; } = false;
@@ -61,7 +59,6 @@ namespace SidebarDiagnostics.Discord
         public bool NotifyLeave { get; set; } = true;
         public bool NotifyMessage { get; set; } = true;
         public bool NotifyTitle { get; set; } = true;
-        public bool NotifyDetail { get; set; } = true;
         public int NotifySeconds { get; set; } = 5;
 
         // アニメーション

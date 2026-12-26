@@ -1,14 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace SidebarDiagnostics.Discord
 {
-    /// <summary>設定画面の「Discord」タブ。変更はその場で反映して保存する。</summary>
+    /// <summary>設定画面の「Discord」タブ。左のメニューで分類を選ぶ。変更はその場で反映して保存する。</summary>
     internal static class DiscordSettingsTab
     {
+        private const double TAB_WIDTH = 680, NORMAL_WIDTH = 500;
+
+        private static readonly Brush ACCENT = new SolidColorBrush(Color.FromRgb(0x1F, 0x6F, 0xA8));
+        private static readonly Brush SIDE = new SolidColorBrush(Color.FromRgb(0xEC, 0xF0, 0xF1));
+        private static readonly Brush LINE = new SolidColorBrush(Color.FromRgb(0xDF, 0xE4, 0xE6));
+        private static readonly Brush TEXT = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22));
+
         private static DiscordService Service { get { return DiscordService.Instance; } }
         private static DiscordConfig Config { get { return DiscordService.Instance.Config; } }
 
@@ -19,115 +28,196 @@ namespace SidebarDiagnostics.Discord
             if (_tabs == null) return;
 
             TabItem _tab = new TabItem { Header = "Discord" };
-            Build(_tab);
+            Build(_tab, 0);
             _tabs.Items.Add(_tab);
-            window.Width = Math.Max(window.Width, 500);
+
+            window.Width = Math.Max(window.Width, NORMAL_WIDTH);
+
+            // Discordタブを開いている間だけ横に広げる
+            _tabs.SelectionChanged += (s, e) =>
+            {
+                if (e.Source == _tabs) window.Width = _tabs.SelectedItem == _tab ? TAB_WIDTH : NORMAL_WIDTH;
+            };
         }
 
-        private static void Build(TabItem tab)
+        private static void Build(TabItem tab, int selected)
         {
-            StackPanel _root = new StackPanel();
+            KeyValuePair<string, Action<Panel>>[] _pages =
+            {
+                new KeyValuePair<string, Action<Panel>>("基本", Basic),
+                new KeyValuePair<string, Action<Panel>>("通話", Voice),
+                new KeyValuePair<string, Action<Panel>>("チャット", Chat),
+                new KeyValuePair<string, Action<Panel>>("通知", Notify),
+                new KeyValuePair<string, Action<Panel>>("動き", Motion)
+            };
 
-            _root.Children.Add(new TextBlock { Text = "この画面の変更はすぐに反映されます", Opacity = 0.7 });
-            _root.Children.Add(Check("Discord連携", c => c.Enabled, (c, v) => c.Enabled = v));
-            _root.Children.Add(Check("通話参加者を表示", c => c.ShowVoice, (c, v) => c.ShowVoice = v));
-            _root.Children.Add(Check("SERVER CHATを表示", c => c.ShowChat, (c, v) => c.ShowChat = v));
-            _root.Children.Add(Check("サーバー名を表示（通話）", c => c.VoiceServer, (c, v) => c.VoiceServer = v));
-            _root.Children.Add(Check("通知を表示", c => c.Notifications, (c, v) => c.Notifications = v));
-            _root.Children.Add(Check("アニメーション（全体）", c => c.Animations, (c, v) => c.Animations = v));
-            _root.Children.Add(Named("アニメーション速度", new[] { "低速", "標準", "高速" }, c => c.AnimationSpeed, (c, v) => c.AnimationSpeed = v));
+            DockPanel _root = new DockPanel { Height = 500 };
 
-            StackPanel _detail;
+            // 一番上：どの分類を開いていても操作できる
+            StackPanel _top = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            _top.Children.Add(Check("Discordセクションを表示", c => c.ShowSection, (c, v) => c.ShowSection = v));
+            _top.Children.Add(Check("Discord連携", c => c.Enabled, (c, v) => c.Enabled = v));
+            Dock(_root, new Border { Child = _top, BorderBrush = LINE, BorderThickness = new Thickness(0, 0, 0, 1) }, System.Windows.Controls.Dock.Top);
 
-            _detail = Group(_root, "全体");
-            _detail.Children.Add(Check("Discordセクションを表示", c => c.ShowSection, (c, v) => c.ShowSection = v));
+            // 下に固定するボタン
+            DockPanel _footer = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            _footer.Children.Add(Command("接続設定…", () => new DiscordPanel().OpenSetup()));
+            _footer.Children.Add(Command("初期設定に戻す", () =>
+            {
+                if (MessageBox.Show("Discordの表示設定を初期状態に戻しますか？", "Discord", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
 
-            _detail = Group(_root, "見出し（表示と文字サイズ）");
-            _detail.Children.Add(Check("「DISCORD」を表示", c => c.ShowTitle, (c, v) => c.ShowTitle = v));
-            _detail.Children.Add(Size("DISCORD", c => c.TitleSize, (c, v) => c.TitleSize = v));
-            _detail.Children.Add(Check("「VOICE CHANNEL」を表示", c => c.VoiceTitle, (c, v) => c.VoiceTitle = v));
-            _detail.Children.Add(Size("VOICE CHANNEL", c => c.VoiceTitleSize, (c, v) => c.VoiceTitleSize = v));
-            _detail.Children.Add(Check("「SERVER CHAT」を表示", c => c.ChatTitle, (c, v) => c.ChatTitle = v));
-            _detail.Children.Add(Size("SERVER CHAT", c => c.ChatTitleSize, (c, v) => c.ChatTitleSize = v));
+                int _current = selected;
+                Service.ResetSettings();
+                Build(tab, _current);
+            }));
+            _footer.Children.Add(new TextBlock { Text = "変更はすぐ反映", Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right });
+            Dock(_root, _footer, System.Windows.Controls.Dock.Bottom);
 
-            _detail = Group(_root, "チャットの文字サイズ");
-            _detail.Children.Add(Size("メッセージ本文", c => c.BodySize, (c, v) => c.BodySize = v));
-            _detail.Children.Add(Size("ユーザー名", c => c.NameSize, (c, v) => c.NameSize = v));
-            _detail.Children.Add(Size("投稿日時", c => c.TimeSize, (c, v) => c.TimeSize = v));
+            StackPanel _menu = new StackPanel();
+            ScrollViewer _body = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(16, 0, 8, 0) };
+            Dock(_root, new Border { Child = _menu, Width = 120, Background = SIDE, Padding = new Thickness(6) }, System.Windows.Controls.Dock.Left);
+            _root.Children.Add(_body);
 
-            _detail = Group(_root, "通話参加者の表示項目");
-            _detail.Children.Add(Check("ボイスチャンネル名", c => c.VoiceChannel, (c, v) => c.VoiceChannel = v));
-            _detail.Children.Add(Check("参加人数", c => c.VoiceCount, (c, v) => c.VoiceCount = v));
-            _detail.Children.Add(Check("プロフィールアイコン", c => c.VoiceAvatar, (c, v) => c.VoiceAvatar = v));
-            _detail.Children.Add(Check("ユーザー名", c => c.VoiceName, (c, v) => c.VoiceName = v));
-            _detail.Children.Add(Check("発話状態", c => c.VoiceSpeaking, (c, v) => c.VoiceSpeaking = v));
-            _detail.Children.Add(Check("ミュート", c => c.VoiceMute, (c, v) => c.VoiceMute = v));
-            _detail.Children.Add(Check("スピーカーミュート", c => c.VoiceDeaf, (c, v) => c.VoiceDeaf = v));
-            _detail.Children.Add(Check("補足テキスト", c => c.VoiceHint, (c, v) => c.VoiceHint = v));
-            _detail.Children.Add(Check("アイコンを横並びにする", c => c.HorizontalMembers, (c, v) => c.HorizontalMembers = v));
+            List<Border> _items = new List<Border>();
 
-            _detail = Group(_root, "SERVER CHATの表示項目");
-            _detail.Children.Add(Check("サーバー名", c => c.ChatServer, (c, v) => c.ChatServer = v));
-            _detail.Children.Add(Check("チャンネル名", c => c.ChatChannelName, (c, v) => c.ChatChannelName = v));
-            _detail.Children.Add(Check("プロフィールアイコン", c => c.ChatAvatar, (c, v) => c.ChatAvatar = v));
-            _detail.Children.Add(Check("ユーザー名", c => c.ChatName, (c, v) => c.ChatName = v));
-            _detail.Children.Add(Check("メッセージ本文", c => c.ChatBody, (c, v) => c.ChatBody = v));
-            _detail.Children.Add(Check("投稿日時", c => c.ChatTime, (c, v) => c.ChatTime = v));
-            _detail.Children.Add(Check("画像プレビュー", c => c.ChatImage, (c, v) => c.ChatImage = v));
-            _detail.Children.Add(Check("補足テキスト", c => c.ChatHint, (c, v) => c.ChatHint = v));
-            ComboBox _channels = new ComboBox { ItemsSource = Service.TextChannels.ToList(), DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = Service.ChatId };
+            Action<int> _show = index =>
+            {
+                selected = index;
+
+                for (int i = 0; i < _items.Count; i++)
+                {
+                    _items[i].Background = i == index ? ACCENT : Brushes.Transparent;
+                    ((TextBlock)_items[i].Child).Foreground = i == index ? Brushes.White : TEXT;
+                }
+
+                StackPanel _page = new StackPanel();
+                _page.Children.Add(new TextBlock { Text = _pages[index].Key, FontSize = 18, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 4) });
+                _pages[index].Value(_page);
+                _body.Content = _page;
+                _body.ScrollToTop();
+            };
+
+            for (int i = 0; i < _pages.Length; i++)
+            {
+                int _index = i;
+                Border _item = new Border
+                {
+                    Child = new TextBlock { Text = _pages[i].Key, FontWeight = FontWeights.Bold },
+                    Padding = new Thickness(10),
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Focusable = true
+                };
+                _item.MouseLeftButtonUp += (s, e) => _show(_index);
+                _item.KeyDown += (s, e) =>
+                {
+                    if (e.Key == System.Windows.Input.Key.Enter || e.Key == System.Windows.Input.Key.Space) _show(_index);
+                };
+                _items.Add(_item);
+                _menu.Children.Add(_item);
+            }
+
+            _show(selected);
+            tab.Content = _root;
+        }
+
+        private static void Basic(Panel page)
+        {
+            Add(page, Sized("「DISCORD」見出し", c => c.ShowTitle, (c, v) => c.ShowTitle = v, c => c.TitleSize, (c, v) => c.TitleSize = v));
+            Add(page, Heading("位置と余白"));
+            Add(page, Check("CPUなどより上に置く", c => c.AboveMonitors, (c, v) => c.AboveMonitors = v));
+            Add(page, Check("チャットを通話より上に置く", c => c.ChatFirst, (c, v) => c.ChatFirst = v));
+            Add(page, Choice("上下の余白", new[] { 0, 4, 8, 16, 24 }, "px", c => c.Spacing, (c, v) => c.Spacing = (int)v));
+        }
+
+        private static void Voice(Panel page)
+        {
+            Add(page, Check("通話参加者を表示", c => c.ShowVoice, (c, v) => c.ShowVoice = v));
+            Add(page, Heading("見出しと情報"));
+            Add(page, Sized("「VOICE CHANNEL」見出し", c => c.VoiceTitle, (c, v) => c.VoiceTitle = v, c => c.VoiceTitleSize, (c, v) => c.VoiceTitleSize = v));
+            Add(page, Check("サーバー名", c => c.VoiceServer, (c, v) => c.VoiceServer = v));
+            Add(page, Check("ボイスチャンネル名", c => c.VoiceChannel, (c, v) => c.VoiceChannel = v));
+            Add(page, Check("参加人数", c => c.VoiceCount, (c, v) => c.VoiceCount = v));
+            Add(page, Heading("参加者"));
+            Add(page, Check("プロフィールアイコン", c => c.VoiceAvatar, (c, v) => c.VoiceAvatar = v));
+            Add(page, Check("ユーザー名", c => c.VoiceName, (c, v) => c.VoiceName = v));
+            Add(page, Check("発話状態", c => c.VoiceSpeaking, (c, v) => c.VoiceSpeaking = v));
+            Add(page, Check("マイクミュート", c => c.VoiceMute, (c, v) => c.VoiceMute = v));
+            Add(page, Check("スピーカーミュート", c => c.VoiceDeaf, (c, v) => c.VoiceDeaf = v));
+            Add(page, Check("アイコンを横並びにする", c => c.HorizontalMembers, (c, v) => c.HorizontalMembers = v));
+            Add(page, Choice("アイコンサイズ", new[] { 16, 20, 24, 32, 40 }, "", c => c.IconSize, (c, v) => c.IconSize = (int)v));
+            Add(page, Choice("ミュートの影", new[] { 0.5, 1, 1.5, 2 }, "px", c => c.IconShadow, (c, v) => c.IconShadow = v));
+        }
+
+        private static void Chat(Panel page)
+        {
+            Add(page, Check("SERVER CHATを表示", c => c.ShowChat, (c, v) => c.ShowChat = v));
+
+            ComboBox _channels = new ComboBox { ItemsSource = Service.TextChannels.ToList(), DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = Service.ChatId, Width = 180 };
             _channels.SelectionChanged += async (s, e) =>
             {
                 string _id = _channels.SelectedValue as string;
                 if (_id != null) await Service.SelectChat(_id);
             };
-            _detail.Children.Add(Labeled("表示チャンネル", _channels));
-            _detail.Children.Add(Choice("表示件数", new[] { 10, 20, 30, 50, 100 }, c => c.ChatCount, (c, v) => c.ChatCount = v));
+            Add(page, Row("表示チャンネル", _channels));
 
-            _detail = Group(_root, "通知");
-            _detail.Children.Add(Check("入室通知", c => c.NotifyJoin, (c, v) => c.NotifyJoin = v));
-            _detail.Children.Add(Check("退出通知", c => c.NotifyLeave, (c, v) => c.NotifyLeave = v));
-            _detail.Children.Add(Check("新着メッセージ通知", c => c.NotifyMessage, (c, v) => c.NotifyMessage = v));
-            _detail.Children.Add(Check("通知タイトル", c => c.NotifyTitle, (c, v) => c.NotifyTitle = v));
-            _detail.Children.Add(Check("通知の補足テキスト", c => c.NotifyDetail, (c, v) => c.NotifyDetail = v));
-            _detail.Children.Add(Choice("通知の表示秒数", new[] { 3, 5, 10, 20 }, c => c.NotifySeconds, (c, v) => c.NotifySeconds = v));
+            Add(page, Heading("文字（表示とサイズ）"));
+            Add(page, Sized("「SERVER CHAT」見出し", c => c.ChatTitle, (c, v) => c.ChatTitle = v, c => c.ChatTitleSize, (c, v) => c.ChatTitleSize = v));
+            Add(page, Sized("ユーザー名", c => c.ChatName, (c, v) => c.ChatName = v, c => c.NameSize, (c, v) => c.NameSize = v));
+            Add(page, Sized("メッセージ本文", c => c.ChatBody, (c, v) => c.ChatBody = v, c => c.BodySize, (c, v) => c.BodySize = v));
+            Add(page, Sized("投稿日時", c => c.ChatTime, (c, v) => c.ChatTime = v, c => c.TimeSize, (c, v) => c.TimeSize = v));
 
-            _detail = Group(_root, "アニメーション");
-            _detail.Children.Add(Check("参加者が入室したときのフェードイン", c => c.AnimJoin, (c, v) => c.AnimJoin = v));
-            _detail.Children.Add(Check("参加者が退出したときのフェードアウト", c => c.AnimLeave, (c, v) => c.AnimLeave = v));
-            _detail.Children.Add(Check("新着メッセージの出現", c => c.AnimMessage, (c, v) => c.AnimMessage = v));
-            _detail.Children.Add(Check("通知が現れる動き", c => c.AnimToastIn, (c, v) => c.AnimToastIn = v));
-            _detail.Children.Add(Check("通知が消える動き", c => c.AnimToastOut, (c, v) => c.AnimToastOut = v));
-            _detail.Children.Add(Check("通話・チャット欄の展開と折りたたみ", c => c.AnimExpand, (c, v) => c.AnimExpand = v));
-            _detail.Children.Add(Named("スタイル", new[] { "標準", "シンプル" }, c => c.SimpleStyle ? 1 : 0, (c, v) => c.SimpleStyle = v == 1));
-            _detail.Children.Add(Choice("時間（ミリ秒）", new[] { 150, 250, 400, 600 }, c => c.AnimationMs, (c, v) => c.AnimationMs = v));
-            _detail.Children.Add(Check("発話中アイコンの点滅", c => c.SpeakingPulse, (c, v) => c.SpeakingPulse = v));
+            Add(page, Heading("その他の表示"));
+            Add(page, Check("サーバー名", c => c.ChatServer, (c, v) => c.ChatServer = v));
+            Add(page, Check("チャンネル名", c => c.ChatChannelName, (c, v) => c.ChatChannelName = v));
+            Add(page, Check("プロフィールアイコン", c => c.ChatAvatar, (c, v) => c.ChatAvatar = v));
+            Add(page, Check("画像プレビュー", c => c.ChatImage, (c, v) => c.ChatImage = v));
+            Add(page, Choice("表示件数", new[] { 10, 20, 30, 50, 100 }, "件", c => c.ChatCount, (c, v) => c.ChatCount = (int)v));
+            Add(page, Choice("欄の高さ", new[] { 160, 240, 320, 480, 640 }, "px", c => c.ChatHeight, (c, v) => c.ChatHeight = (int)v));
+        }
 
-            _detail = Group(_root, "レイアウト");
-            _detail.Children.Add(Check("CPUなどの表示より上に置く", c => c.AboveMonitors, (c, v) => c.AboveMonitors = v));
-            _detail.Children.Add(Check("チャットを通話より上に置く", c => c.ChatFirst, (c, v) => c.ChatFirst = v));
-            _detail.Children.Add(Choice("アイコンサイズ", new[] { 16, 20, 24, 32, 40 }, c => c.IconSize, (c, v) => c.IconSize = v));
-            _detail.Children.Add(ShadowSlider());
-            _detail.Children.Add(Choice("チャットの高さ", new[] { 160, 240, 320, 480, 640 }, c => c.ChatHeight, (c, v) => c.ChatHeight = v));
-            _detail.Children.Add(Choice("上下の余白", new[] { 0, 4, 8, 16, 24 }, c => c.Spacing, (c, v) => c.Spacing = v));
+        private static void Notify(Panel page)
+        {
+            Add(page, Check("通知を表示", c => c.Notifications, (c, v) => c.Notifications = v));
+            Add(page, Heading("通知する出来事"));
+            Add(page, Check("入室", c => c.NotifyJoin, (c, v) => c.NotifyJoin = v));
+            Add(page, Check("退出", c => c.NotifyLeave, (c, v) => c.NotifyLeave = v));
+            Add(page, Check("新着メッセージ", c => c.NotifyMessage, (c, v) => c.NotifyMessage = v));
+            Add(page, Heading("通知の中身"));
+            Add(page, Check("タイトル", c => c.NotifyTitle, (c, v) => c.NotifyTitle = v));
+            Add(page, Choice("表示する秒数", new[] { 3, 5, 10, 20 }, "秒", c => c.NotifySeconds, (c, v) => c.NotifySeconds = (int)v));
+        }
 
-            WrapPanel _buttons = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-            _buttons.Children.Add(Button("接続設定…", () => new DiscordPanel().OpenSetup()));
-            _buttons.Children.Add(Button("初期設定に戻す", () =>
-            {
-                if (MessageBox.Show("Discordの表示設定を初期状態に戻しますか？", "Discord", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        private static void Motion(Panel page)
+        {
+            Add(page, Check("アニメーション（全体）", c => c.Animations, (c, v) => c.Animations = v));
+            Add(page, Named("速度", new[] { "低速", "標準", "高速" }, c => c.AnimationSpeed, (c, v) => c.AnimationSpeed = v));
+            Add(page, Named("スタイル", new[] { "標準", "シンプル" }, c => c.SimpleStyle ? 1 : 0, (c, v) => c.SimpleStyle = v == 1));
+            Add(page, Choice("時間", new[] { 150, 250, 400, 600 }, "ms", c => c.AnimationMs, (c, v) => c.AnimationMs = (int)v));
+            Add(page, Heading("個別のON / OFF"));
+            Add(page, Check("入室のフェードイン", c => c.AnimJoin, (c, v) => c.AnimJoin = v));
+            Add(page, Check("退出のフェードアウト", c => c.AnimLeave, (c, v) => c.AnimLeave = v));
+            Add(page, Check("発話中の点滅", c => c.SpeakingPulse, (c, v) => c.SpeakingPulse = v));
+            Add(page, Check("新着メッセージの出現", c => c.AnimMessage, (c, v) => c.AnimMessage = v));
+            Add(page, Check("通知が現れる", c => c.AnimToastIn, (c, v) => c.AnimToastIn = v));
+            Add(page, Check("通知が消える", c => c.AnimToastOut, (c, v) => c.AnimToastOut = v));
+            Add(page, Check("欄の展開と折りたたみ", c => c.AnimExpand, (c, v) => c.AnimExpand = v));
+        }
 
-                Service.ResetSettings();
-                Build(tab);
-            }));
-            _root.Children.Add(_buttons);
+        private static void Add(Panel page, FrameworkElement element)
+        {
+            page.Children.Add(element);
+        }
 
-            tab.Content = new ScrollViewer { Content = _root, MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        private static void Dock(DockPanel panel, UIElement element, System.Windows.Controls.Dock side)
+        {
+            DockPanel.SetDock(element, side);
+            panel.Children.Add(element);
         }
 
         private static CheckBox Check(string label, Func<DiscordConfig, bool> get, Action<DiscordConfig, bool> set)
         {
-            CheckBox _box = new CheckBox { Content = label, IsChecked = get(Config), Margin = new Thickness(0, 6, 0, 0) };
+            CheckBox _box = new CheckBox { Content = label, IsChecked = get(Config), Margin = new Thickness(0, 8, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             _box.Click += (s, e) =>
             {
                 set(Config, _box.IsChecked == true);
@@ -136,90 +226,85 @@ namespace SidebarDiagnostics.Discord
             return _box;
         }
 
-        private static FrameworkElement Choice(string label, int[] values, Func<DiscordConfig, int> get, Action<DiscordConfig, int> set)
+        // 表示ON/OFFと文字サイズ（10～24px、2px刻み）を1行にまとめる
+        private static FrameworkElement Sized(string label, Func<DiscordConfig, bool> get, Action<DiscordConfig, bool> set, Func<DiscordConfig, int> getSize, Action<DiscordConfig, int> setSize)
         {
-            ComboBox _box = new ComboBox { ItemsSource = values, SelectedItem = get(Config) };
+            TextBlock _value = new TextBlock { Text = DiscordConfig.FontSize(getSize(Config)) + "px", Width = 44, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+
+            Action<int> _step = delta =>
+            {
+                int _size = Math.Max(10, Math.Min(24, DiscordConfig.FontSize(getSize(Config)) + delta));
+                setSize(Config, _size);
+                _value.Text = _size + "px";
+                Service.ApplySettings();
+            };
+
+            StackPanel _stepper = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            _stepper.Children.Add(Step("−", () => _step(-2)));
+            _stepper.Children.Add(_value);
+            _stepper.Children.Add(Step("＋", () => _step(2)));
+
+            DockPanel _row = new DockPanel();
+            Dock(_row, _stepper, System.Windows.Controls.Dock.Right);
+            _row.Children.Add(Check(label, get, set));
+            return _row;
+        }
+
+        private static FrameworkElement Choice(string label, int[] values, string unit, Func<DiscordConfig, double> get, Action<DiscordConfig, double> set)
+        {
+            return Choice(label, values.Select(v => (double)v).ToArray(), unit, get, set);
+        }
+
+        private static FrameworkElement Choice(string label, double[] values, string unit, Func<DiscordConfig, double> get, Action<DiscordConfig, double> set)
+        {
+            string[] _names = values.Select(v => v.ToString(CultureInfo.InvariantCulture) + unit).ToArray();
+            ComboBox _box = new ComboBox { ItemsSource = _names, SelectedIndex = Array.IndexOf(values, get(Config)), Width = 120 };
             _box.SelectionChanged += (s, e) =>
             {
-                if (_box.SelectedItem is int)
-                {
-                    set(Config, (int)_box.SelectedItem);
-                    Service.ApplySettings();
-                }
+                if (_box.SelectedIndex < 0) return;
+
+                set(Config, values[_box.SelectedIndex]);
+                Service.ApplySettings();
             };
-            return Labeled(label, _box);
+            return Row(label, _box);
         }
 
         private static FrameworkElement Named(string label, string[] names, Func<DiscordConfig, int> get, Action<DiscordConfig, int> set)
         {
-            ComboBox _box = new ComboBox { ItemsSource = names, SelectedIndex = get(Config) };
+            ComboBox _box = new ComboBox { ItemsSource = names, SelectedIndex = get(Config), Width = 120 };
             _box.SelectionChanged += (s, e) =>
             {
                 set(Config, _box.SelectedIndex);
                 Service.ApplySettings();
             };
-            return Labeled(label, _box);
+            return Row(label, _box);
         }
 
-        private static FrameworkElement Labeled(string label, FrameworkElement control)
+        private static FrameworkElement Row(string label, FrameworkElement control)
         {
-            DockPanel _row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            _row.Children.Add(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center });
-            _row.Children.Add(control);
+            DockPanel _row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            Dock(_row, control, System.Windows.Controls.Dock.Right);
+            _row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             return _row;
         }
 
-        private static StackPanel Group(Panel parent, string title)
+        private static FrameworkElement Heading(string text)
         {
-            StackPanel _content = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
-            parent.Children.Add(new Expander { Header = title, Content = _content, Margin = new Thickness(0, 8, 0, 0) });
-            return _content;
+            TextBlock _text = new TextBlock { Text = text, FontWeight = FontWeights.Bold, Opacity = 0.7 };
+            return new Border { Child = _text, BorderBrush = LINE, BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(0, 0, 0, 4) };
         }
 
-        // ミュートアイコンの影の大きさ。0.5～2pxを0.5px刻みで選ぶ
-        private static FrameworkElement ShadowSlider()
+        private static Button Step(string label, Action action)
         {
-            Slider _slider = new Slider { Minimum = 0.5, Maximum = 2, TickFrequency = 0.5, IsSnapToTickEnabled = true, SmallChange = 0.5, LargeChange = 0.5, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight, Width = 160, Value = Config.IconShadow };
-            TextBlock _value = new TextBlock { Text = _slider.Value + "px", Width = 44, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-
-            _slider.ValueChanged += (s, e) =>
-            {
-                _value.Text = _slider.Value + "px";
-                Config.IconShadow = _slider.Value;
-                Service.ApplySettings();
-            };
-
-            StackPanel _row = new StackPanel { Orientation = Orientation.Horizontal };
-            _row.Children.Add(_slider);
-            _row.Children.Add(_value);
-
-            return Labeled("ミュートの影", _row);
+            Button _button = new Button { Content = label, Width = 32, MinWidth = 32, Padding = new Thickness(0) };
+            _button.Click += (s, e) => action();
+            return _button;
         }
 
-        // 10～24pxを2px刻みで選ぶ。現在のサイズを右側に表示する
-        private static FrameworkElement Size(string label, Func<DiscordConfig, int> get, Action<DiscordConfig, int> set)
+        private static Button Command(string label, Action action)
         {
-            Slider _slider = new Slider { Minimum = 10, Maximum = 24, TickFrequency = 2, IsSnapToTickEnabled = true, SmallChange = 2, LargeChange = 2, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight, Width = 160, Value = DiscordConfig.FontSize(get(Config)) };
-            TextBlock _value = new TextBlock { Text = (int)_slider.Value + "px", Width = 44, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-
-            _slider.ValueChanged += (s, e) =>
-            {
-                int _size = (int)Math.Round(_slider.Value);
-                _value.Text = _size + "px";
-                set(Config, _size);
-                Service.ApplySettings();
-            };
-
-            StackPanel _row = new StackPanel { Orientation = Orientation.Horizontal };
-            _row.Children.Add(_slider);
-            _row.Children.Add(_value);
-
-            return Labeled(label, _row);
-        }
-
-        private static Button Button(string label, Action action)
-        {
-            Button _button = new Button { Content = label, Margin = new Thickness(0, 0, 8, 0) };
+            Button _button = new Button { Content = label, Margin = new Thickness(0, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Left };
+            DockPanel.SetDock(_button, System.Windows.Controls.Dock.Left);
             _button.Click += (s, e) => action();
             return _button;
         }

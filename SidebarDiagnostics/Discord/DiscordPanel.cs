@@ -72,6 +72,16 @@ namespace SidebarDiagnostics.Discord
             _voiceTitle.MouseLeftButtonUp += (s, e) => { Config.VoiceCollapsed = !Config.VoiceCollapsed; _service.ApplySettings(); };
             _chatArrow.MouseLeftButtonUp += (s, e) => { Config.ChatCollapsed = !Config.ChatCollapsed; _service.ApplySettings(); };
 
+            // 通話部分をクリックするとDiscordを開く（見出しのクリックは折りたたみのまま）
+            _members.Background = Brushes.Transparent;
+
+            foreach (FrameworkElement _area in new FrameworkElement[] { _voiceInfo, _members })
+            {
+                _area.Cursor = System.Windows.Input.Cursors.Hand;
+                _area.ToolTip = "クリックでDiscordを開く";
+                _area.MouseLeftButtonUp += (s, e) => OpenDiscord();
+            }
+
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
         }
@@ -81,6 +91,16 @@ namespace SidebarDiagnostics.Discord
         private static Visibility Show(bool value)
         {
             return value ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OpenDiscord()
+        {
+            string _url = "discord://-/channels/@me";
+
+            // 通話中は、そのボイスチャンネルを開く（DM通話はサーバーIDがないので @me）
+            if (_service.VoiceId != null) _url = "discord://-/channels/" + (_service.GuildId ?? "@me") + "/" + _service.VoiceId;
+
+            DiscordLinks.Launch(_url);
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -208,7 +228,7 @@ namespace SidebarDiagnostics.Discord
 
                 if (_channel.Length > 0) _lines.Add(_channel.Trim());
             }
-            else if (Config.VoiceHint)
+            else
             {
                 _lines.Add("通話に参加していません");
             }
@@ -350,7 +370,7 @@ namespace SidebarDiagnostics.Discord
 
             _content.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
 
-            if (Config.NotifyDetail && !string.IsNullOrEmpty(detail))
+            if (!string.IsNullOrEmpty(detail))
             {
                 _content.Children.Add(new TextBlock { Text = detail, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
             }
@@ -421,7 +441,7 @@ namespace SidebarDiagnostics.Discord
             }
 
             _chatHint.Text = "メッセージはまだありません";
-            _chatHint.Visibility = Show(_open && Config.ChatHint && _service.ChatName != null && _service.Messages.Count == 0);
+            _chatHint.Visibility = Show(_open && _service.ChatName != null && _service.Messages.Count == 0);
         }
 
         private void RenderChat()
